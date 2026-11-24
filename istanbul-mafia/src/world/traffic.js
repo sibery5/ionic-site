@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bridgeHeightAt } from './bridge_profile.js';
+import { inE5, e5DeckY, HW_DECK } from './highway_profile.js'; // [şehir] Ş1
 
 // Faz döngüsü (sn): KG yeşil, KG sarı, tümü kırmızı, DB yeşil, DB sarı, tümü kırmızı
 const G = 14, Y = 3, AR = 2;
@@ -86,15 +87,17 @@ export class TrafficLights {
       const rot = Math.atan2(a.dx, a.dz);
       Q.setFromAxisAngle(UP, rot);
       const py = (px < 900 && bridgeHeightAt(px, pz)) || 0; // köprü rampasındaysa tabliye üstüne (dağ arazisi değil)
-      M.compose(P.set(px, py, pz), Q, S.set(1, 1, 1)); this.poles.setMatrixAt(a.idx, M);
-      cols.addCircle(px, pz, 0.2, py, py + 5.5, 'trafik');
+      // [şehir] E-5 viyadüğünün altında direk kısalır (kiriş altı 4,8 m): kol ve başlıklar aynı oranda iner
+      const kH = inE5(px, pz, 1.5) && (e5DeckY(px) || 0) > 2 ? Math.min(1, (HW_DECK - 1.2 - 0.35) / 5.6) : 1;
+      M.compose(P.set(px, py, pz), Q, S.set(1, kH, 1)); this.poles.setMatrixAt(a.idx, M);
+      cols.addCircle(px, pz, 0.2, py, py + 5.5 * kH, 'trafik');
       // kol yola doğru uzanır
       const armLen = Math.min(a.hw * 0.75, 5);
       // kolun yerel +X'i yol ortasına
       const q2 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-rx, 0, -rz));
-      M.compose(P.set(px, py + 5.2, pz), q2, S.set(armLen, 1, 1)); this.arms.setMatrixAt(a.idx, M);
+      M.compose(P.set(px, py + 5.2 * kH, pz), q2, S.set(armLen, 1, 1)); this.arms.setMatrixAt(a.idx, M);
       Q.setFromAxisAngle(UP, rot);
-      const heads = [[px, py + 2.9, pz], [px - rx * armLen, py + 4.75, pz - rz * armLen]];
+      const heads = [[px, py + 2.9 * Math.min(1, kH + 0.1), pz], [px - rx * armLen, py + 4.75 * kH, pz - rz * armLen]];
       heads.forEach(([hx, hy, hz], k) => {
         M.compose(P.set(hx, hy, hz), Q, S.set(1, 1, 1)); this.heads.setMatrixAt(a.idx * 2 + k, M);
         for (let i = 0; i < 3; i++) {
