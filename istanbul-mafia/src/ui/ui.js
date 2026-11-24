@@ -986,18 +986,19 @@ export class UI {
     const items = [
       this.navItem('01', 'DEVAM ET', '', 'Oyuna geri dön.', () => this.closeModal(m), 'primary'),
       this.navItem('02', 'HARİTA', '', 'Şehir haritası, rota ve işaretler.', () => this.mapScreen()),
-      this.navItem('03', 'İSTATİSTİKLER', '', 'Saygınlık, bölgeler ve kariyerin.', () => this.statsScreen()),
-      this.navItem('04', 'ÇANTA', '', 'Envanter, silahlar ve mülkler.', () => this.openInventory()),
-      this.navItem('05', 'OYUNU KAYDET', '', 'Bir kayıt yuvasına kaydet. Oyun ayrıca otomatik kaydedilir.', () => (g.wanted.level > 0 ? this.notify('Aranırken kayıt alınamaz!', 'warn') : this.saveLoadMenu('save'))),
-      this.navItem('06', 'OYUN YÜKLE', '', 'Kaydedilmiş bir oyunu yükle.', () => this.saveLoadMenu('load')),
-      this.navItem('07', 'AYARLAR', '', 'Grafik, performans, ses ve oynanış ayarları.', () => this.settingsMenu()),
-      this.navItem('08', 'KONTROLLER', '', 'Klavye ve fare tuş düzeni.', () => this.controlsMenu()),
-      this.navItem('09', 'ANA MENÜ', '', 'İlerlemen otomatik kaydedilip ana menüye dönülür.', () => this.confirm('ANA MENÜYE DÖN?', 'İlerlemen otomatik kayda yazılacak.', 'Ana Menü', async () => { await g.saveOnQuit(); g.toMainMenu(); }), 'dim'),
-      this.navItem('10', 'MASAÜSTÜNE ÇIK', '', 'İlerlemen otomatik kaydedilir, ardından oyun kapanır.', () => this.confirm('OYUNDAN ÇIK?', 'İlerlemen otomatik kayda yazılacak.', 'Kaydet ve Çık', () => g.quit()), 'dim'),
+      this.navItem('03', 'GÖREVLER', '', 'Görev defteri: hikâye, yan görevler ve ipuçları.', () => this.openJournal()), // [A2]
+      this.navItem('04', 'İSTATİSTİKLER', '', 'Saygınlık, bölgeler ve kariyerin.', () => this.statsScreen()),
+      this.navItem('05', 'ÇANTA', '', 'Envanter, silahlar ve mülkler.', () => this.openInventory()),
+      this.navItem('06', 'OYUNU KAYDET', '', 'Bir kayıt yuvasına kaydet. Oyun ayrıca otomatik kaydedilir.', () => (g.wanted.level > 0 ? this.notify('Aranırken kayıt alınamaz!', 'warn') : this.saveLoadMenu('save'))),
+      this.navItem('07', 'OYUN YÜKLE', '', 'Kaydedilmiş bir oyunu yükle.', () => this.saveLoadMenu('load')),
+      this.navItem('08', 'AYARLAR', '', 'Grafik, hava ve saat, performans, ses ve oynanış ayarları.', () => this.settingsMenu()),
+      this.navItem('09', 'KONTROLLER', '', 'Klavye ve fare tuş düzeni.', () => this.controlsMenu()),
+      this.navItem('10', 'ANA MENÜ', '', 'İlerlemen otomatik kaydedilip ana menüye dönülür.', () => this.confirm('ANA MENÜYE DÖN?', 'İlerlemen otomatik kayda yazılacak.', 'Ana Menü', async () => { await g.saveOnQuit(); g.toMainMenu(); }), 'dim'),
+      this.navItem('11', 'MASAÜSTÜNE ÇIK', '', 'İlerlemen otomatik kaydedilir, ardından oyun kapanır.', () => this.confirm('OYUNDAN ÇIK?', 'İlerlemen otomatik kayda yazılacak.', 'Kaydet ve Çık', () => g.quit()), 'dim'),
     ];
     const r = rankOf(s.respect);
     const env = g.env;
-    const brand = `<div class="brand sm"><div class="brand-kicker">${env ? `${pad2(env.hour)}:${pad2(env.minute)} · ${env.day}. GÜN` : ''}</div><h1 class="brand-title"><em>DURAKLATILDI</em></h1><p class="brand-tag">${esc(this.h.district.textContent || '')}</p></div>`;
+    const brand = `<div class="brand sm"><div class="brand-kicker">${env ? `${pad2(env.hour)}:${pad2(env.minute)} · ${env.day}. GÜN · ${env.weatherLabel.toLocaleUpperCase('tr-TR')}` : ''}</div><h1 class="brand-title"><em>DURAKLATILDI</em></h1><p class="brand-tag">${esc(this.h.district.textContent || '')}</p></div>`;
     const side = `<div class="ms-card"><span class="ms-card-k">${esc(r.name).toLocaleUpperCase('tr-TR')}</span><b>${esc(s.name)}</b>
       <div class="ms-stats"><div><span>Nakit</span><em>${formatMoney(s.money)}</em></div><div><span>Banka</span><em>${formatMoney(s.bank)}</em></div>
       <div><span>Hikâye</span><em>${Math.min(s.storyIndex, STORY_N)}/${STORY_N}</em></div><div><span>Saygınlık</span><em>${s.respect}</em></div>

@@ -51,6 +51,7 @@ import { SETTINGS_DEFAULTS, applyExtendedSettings } from './ui/settings.js';
 import { writeSave, readSave, loadSettings, storeSettings, latestSave } from './game/save.js';
 import { UI, goodsCount } from './ui/ui.js';
 import { PhoneService } from './ui/phone.js';
+import { menuTour } from './ui/menutour.js'; // [A2]
 import { prepareMap } from './ui/bigmap.js'; // [A1] taban + 3B harita sahnesi // [hikâye] harita tabanı boşta hazırlanır // [hikâye] game.phone.notify(başlık, metin)
 import { formatMoney, clamp } from './core/util.js';
 import { NightLights } from './world/lights.js'; // [dünya/ışık] gece ışık seti
@@ -1069,10 +1070,7 @@ class Game {
 
   updateMenu(dt, t) {
     // menü arka planı: İstanbul üzerinde sinematik uçuş
-    const a = t * 0.03;
-    const cx = 60, cz = -120;
-    this.camera.position.set(cx + Math.cos(a) * 420, 110 + Math.sin(t * 0.07) * 25, cz + Math.sin(a) * 420);
-    this.camera.lookAt(cx, 10, cz + 80);
+    menuTour(this.camera, t); // [A2] simge noktalarda yavaş kamera turu
     if (this.camera.fov !== 55) { this.camera.fov = 55; this.camera.updateProjectionMatrix(); }
     if (this.env.time < 17.8 || this.env.time > 19.5) this.env.time = 17.8;
     this.env.update(dt * 3, this.camera.position);
