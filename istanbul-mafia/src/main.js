@@ -51,7 +51,7 @@ import { SETTINGS_DEFAULTS, applyExtendedSettings } from './ui/settings.js';
 import { writeSave, readSave, loadSettings, storeSettings, latestSave } from './game/save.js';
 import { UI, goodsCount } from './ui/ui.js';
 import { PhoneService } from './ui/phone.js';
-import { mapBase } from './ui/bigmap.js'; // [hikâye] harita tabanı boşta hazırlanır // [hikâye] game.phone.notify(başlık, metin)
+import { prepareMap } from './ui/bigmap.js'; // [A1] taban + 3B harita sahnesi // [hikâye] harita tabanı boşta hazırlanır // [hikâye] game.phone.notify(başlık, metin)
 import { formatMoney, clamp } from './core/util.js';
 import { NightLights } from './world/lights.js'; // [dünya/ışık] gece ışık seti
 import { Seating } from './world/seating.js'; // [dünya] bank oturma
@@ -343,7 +343,7 @@ class Game {
     this.fpsAcc = 0; this.fpsN = 0;
     mark('-'); BOOT.ready = Math.round(performance.now()); // [hikâye]
     // [hikâye] büyük harita / mini harita tabanı: açılışı yavaşlatmasın diye menü göründükten sonra hazırlanır
-    setTimeout(() => { try { mapBase(this); BOOT.mapBaseMs = this._mapBaseMs; } catch (e) { console.error(e); } }, 1500);
+    setTimeout(() => { try { prepareMap(this); BOOT.mapBaseMs = this._mapBaseMs; BOOT.map3dMs = this._map3d && this._map3d.buildMs; } catch (e) { console.error(e); } }, 1500);
     window.__terrain = { MOUNTAIN, terrainHeight }; // testler (dağ)
     window.__ready = true;
     requestAnimationFrame(this._loop);
