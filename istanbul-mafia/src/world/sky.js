@@ -20,14 +20,17 @@ export const WEATHER_TYPES = {
   overcast: { label: 'Kapalı', cover: 0.84, rain: 0, wave: 0.25, wind: 1.4, haze: 0.62 },
   rain: { label: 'Yağmurlu', cover: 0.96, rain: 0.7, wave: 0.34, wind: 1.8, haze: 0.42 },
   storm: { label: 'Fırtına', cover: 1.0, rain: 1.0, wave: 0.58, wind: 3.0, haze: 0.3 },
+  // [A3] sis: bulut az, rüzgâr yok; yoğunluk fogK ile ayrı karışır (haze tek başına 600 m'den yakına inemiyordu)
+  fog: { label: 'Sisli', cover: 0.55, rain: 0, wave: 0.06, wind: 0.2, haze: 0.2, fog: 1 },
 };
 const ALIAS = { cloudy: 'overcast', sunny: 'clear', rainy: 'rain', thunder: 'storm', partlycloudy: 'partly' };
 const NEXT = {
-  clear: [['clear', 0.35], ['partly', 0.65]],
+  clear: [['clear', 0.33], ['partly', 0.6], ['fog', 0.07]],
   partly: [['clear', 0.4], ['partly', 0.15], ['overcast', 0.45]],
   overcast: [['partly', 0.4], ['overcast', 0.15], ['rain', 0.45]],
   rain: [['overcast', 0.45], ['rain', 0.3], ['storm', 0.25]],
   storm: [['rain', 0.8], ['overcast', 0.2]],
+  fog: [['clear', 0.4], ['partly', 0.45], ['overcast', 0.15]],
 };
 
 // ---- ACES (three r160) tersi: ekran-doğrusal renk -> sahne-doğrusal parlaklık ----
@@ -94,6 +97,10 @@ export class Environment {
     this.day = 1;
     this.timeScale = 1 / 60; // gerçek 1 sn = oyun 1 dk
     this.weatherType = 'clear';
+    // [A3] ayarlardan: weatherLock = sabit hava (null: otomatik), timeFlow = false iken saat durur
+    this.weatherLock = null;
+    this.timeFlow = true;
+    this.fogK = 0;
     this.weatherTimer = 300;
     const W0 = WEATHER_TYPES.clear;
     this.rainAmount = 0;
@@ -199,6 +206,7 @@ export class Environment {
     this.weatherTimer = 240 + this.rng.float(0, 420);
     if (instant) {
       this.cloudCover = W.cover; this.rainAmount = W.rain; this.waveAmount = W.wave; this.windK = W.wind; this.haze = W.haze;
+      this.fogK = W.fog || 0;
       this.stormK = name === 'storm' ? 1 : 0;
       this.envTimer = 0;
     }
@@ -206,11 +214,12 @@ export class Environment {
   }
 
   update(dt, focus) {
-    this.time += dt * this.timeScale;
+    if (this.timeFlow) this.time += dt * this.timeScale;
     if (this.time >= 24) { this.time -= 24; this.day++; this.onNewDay && this.onNewDay(this.day); }
 
     // ---- hava durumu: Markov geçişi + yumuşak parametre karışımı ----
     this.weatherTimer -= dt;
+    if (this.weatherLock) { if (this.weatherType !== this.weatherLock) this.setWeather(this.weatherLock); this.weatherTimer = 600; }
     if (this.weatherTimer <= 0) {
       let x = this.rng.next(), pick = this.weatherType;
       for (const [n, p] of NEXT[this.weatherType]) { if ((x -= p) <= 0) { pick = n; break; } }
@@ -222,6 +231,7 @@ export class Environment {
     this.waveAmount += (W.wave - this.waveAmount) * kS;
     this.windK += (W.wind - this.windK) * kS;
     this.haze += (W.haze - this.haze) * kS;
+    this.fogK += ((W.fog || 0) - this.fogK) * kS;
     this.stormK += ((this.weatherType === 'storm' ? 1 : 0) - this.stormK) * kS;
     // yağmur ancak bulutlar kalınlaşınca başlar, bulutlar dağılmadan önce diner
     const rainT = W.rain * smooth(0.78, 0.93, this.cloudCover);
@@ -339,6 +349,14 @@ export class Environment {
     this.scene.fog.color.copy(U.uHorizon.value).multiplyScalar(0.92);
     this.scene.fog.near = lerp(lerp(30, 140, hz), 18, rain * 0.6);
     this.scene.fog.far = Math.max(260, far * lerp(0.42, 2.3, hz * hz) * (1 - rain * 0.25));
+    // [A3] sisli hava: görüş ~180 m'ye iner, sis rengi gri-beyaza kayar (gece koyu kalır)
+    const fk = this.fogK;
+    if (fk > 0.001) {
+      this.scene.fog.near = lerp(this.scene.fog.near, 4, fk);
+      this.scene.fog.far = lerp(this.scene.fog.far, 180, fk);
+      const fl = (this.scene.fog.color.r + this.scene.fog.color.g + this.scene.fog.color.b) / 3;
+      this.scene.fog.color.lerp(cT.setRGB(fl, fl * 1.01, fl * 1.03), fk * 0.7);
+    }
 
     // ---- deniz uniform'ları ----
     OCEAN.uWave.value = this.waveAmount;

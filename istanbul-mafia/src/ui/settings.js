@@ -11,7 +11,10 @@ export const SETTINGS_DEFAULTS = {
   motionBlur: false, hudVisible: true, minimapRotate: true, difficulty: 'normal', language: 'tr', subtitles: true, camShake: true,
   // performans (main.js PerfGovernor + Electron prefs.json okur)
   dynamicRes: true, renderScale: 1, fpsCap: 0, vsync: true, gpu: 'high', ao: true,
+  // [A3] dünya: hava (auto = kendiliğinden değişir) ve zamanın akışı; saat oyun kaydındadır (state.time)
+  weatherMode: 'auto', timeFlow: true,
 };
+export const WEATHER_MODES = [['auto', 'Otomatik'], ['clear', 'Açık'], ['partly', 'Parçalı bulutlu'], ['overcast', 'Kapalı'], ['rain', 'Yağmurlu'], ['storm', 'Fırtına'], ['fog', 'Sisli']];
 // zorluk -> oyuncunun aldığı hasar çarpanı (combat tarafından okunur: game.settings.damageTaken)
 export const DIFFICULTY = { easy: { name: 'Kolay', taken: 0.6, dealt: 1.25 }, normal: { name: 'Normal', taken: 1, dealt: 1 }, hard: { name: 'Zor', taken: 1.5, dealt: 0.85 } };
 
@@ -32,6 +35,14 @@ export function applyExtendedSettings(game) {
   s.damageTaken = d.taken; s.damageDealt = d.dealt;
   const hud = document.getElementById('hud');
   if (hud) hud.classList.toggle('hud-off', !s.hudVisible);
+  // [A3] hava kilidi anında uygulanır (yumuşak geçiş beklenmez); otomatiğe dönünce Markov geçişi sürer
+  const env = game.env;
+  if (env) {
+    const lock = s.weatherMode && s.weatherMode !== 'auto' ? s.weatherMode : null;
+    if (lock && (env.weatherLock !== lock || env.weatherType !== lock)) env.setWeather(lock, true);
+    env.weatherLock = lock;
+    env.timeFlow = s.timeFlow !== false;
+  }
   const sun = game.env && game.env.sun;
   if (sun && sun.shadow) {
     const n = SHADOW_SIZE[s.shadowQuality] || 1024;
@@ -84,7 +95,19 @@ const DESC = {
   sensitivity: 'Fare ile kamera dönüş hızı.', invertY: 'Fareyi yukarı itince aşağı bak.', camShake: 'Patlama ve çarpışmalarda kamera sarsıntısı.',
   difficulty: 'Alınan ve verilen hasarı etkiler.', hudVisible: 'Ekran göstergelerini gizle (sinematik çekim için).', minimapRotate: 'Mini harita kamerayla dönsün mü?',
   language: 'Arayüz dili.',
+  weatherMode: 'Hava durumunu sabitle ya da kendiliğinden değişsin (Otomatik). Anında uygulanır.',
+  clock: 'Günün saati. Kaydırınca gökyüzü, ışık ve sokak lambaları hemen değişir.',
+  timeFlow: 'Durdurulursa saat seçtiğin anda kalır (gün batımında kalmak gibi).',
 };
+// [A3] duraklatılmışken de gökyüzü/ışık hemen yenilensin (oyun döngüsü env.update'i yalnız oynarken çağırır)
+function refreshWorld(g) {
+  if (!g.env || !g.player) return;
+  g.env.update(0, g.player.pos);
+  if (g.uniforms) g.uniforms.uNight.value = g.env.nightFactor;
+  if (g.city) g.city.setNight(g.env.nightFactor);
+  g.needsFrame = true;
+}
+const fmtClock = (t) => { const h = Math.floor(t) % 24, m = Math.floor((t % 1) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
 
 export const SettingsMethods = {
   settingsMenu(startTab = 'gfx') {
@@ -146,7 +169,7 @@ export const SettingsMethods = {
     };
     const onoff = (key) => select(key, [[false, 'Kapalı'], [true, 'Açık']]);
     const pct = (v) => Math.round(v * 100) + '%';
-    const TABS = [['gfx', 'Grafik', 'monitor'], ['perf', 'Performans', 'gauge'], ['snd', 'Ses', 'speaker'], ['ctl', 'Kontroller', 'gamepad'], ['play', 'Oynanış', 'respect'], ['lang', 'Dil', 'globe']];
+    const TABS = [['gfx', 'Grafik', 'monitor'], ['perf', 'Performans', 'gauge'], ['snd', 'Ses', 'speaker'], ['ctl', 'Kontroller', 'gamepad'], ['world', 'Hava ve saat', 'sun'], ['play', 'Oynanış', 'respect'], ['lang', 'Dil', 'globe']];
     let liveT = null;
     const render = () => {
       clearTimeout(liveT);
@@ -226,6 +249,25 @@ export const SettingsMethods = {
         section('Tuş atamaları');
         host.insertAdjacentHTML('beforeend', `<div class="keys">${KEYS.map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</div>`);
         host.appendChild(el('p', 'hint', 'Tuş değiştirme yakında. Şimdilik varsayılan düzen kullanılır.'));
+      } else if (tab === 'world') {
+        // [A3] hava ve saat: anında uygulanır; hava/akış ayar olarak, saat oyun kaydında saklanır
+        section('Hava durumu');
+        row('Hava', select('weatherMode', WEATHER_MODES, () => setTimeout(() => refreshWorld(g), 0)), null, 'weatherMode');
+        section('Gün saati');
+        const env = g.env;
+        const w = el('div', 'slider clock');
+        const i = el('input'); i.type = 'range'; i.min = 0; i.max = 24; i.step = 0.25; i.value = env ? env.time : 12;
+        const v = el('span', '', fmtClock(env ? env.time : 12));
+        const PRE = el('div', 'seg');
+        const setT = (t) => { if (!env) return; env.time = Math.min(23.99, Math.max(0, t)); env.envTimer = 0; v.textContent = fmtClock(env.time); i.value = env.time; refreshWorld(g); };
+        i.oninput = () => setT(parseFloat(i.value));
+        w.append(i, v);
+        row('Saat', w, null, 'clock');
+        for (const [t, l] of [[6.2, 'Şafak'], [9, 'Sabah'], [13, 'Öğle'], [18.6, 'Gün batımı'], [21, 'Akşam'], [1, 'Gece']]) {
+          const b = el('button', 'chip', l); b.onclick = () => { audio.click(); setT(t); }; PRE.appendChild(b);
+        }
+        row('Hızlı seç', PRE, null, 'clock');
+        row('Zaman', select('timeFlow', [[true, 'Aksın'], [false, 'Dursun']]), null, 'timeFlow');
       } else if (tab === 'play') {
         row('Zorluk', select('difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name])), 'Alınan / verilen hasarı etkiler', 'difficulty');
         row('HUD göster', onoff('hudVisible'), null, 'hudVisible');
