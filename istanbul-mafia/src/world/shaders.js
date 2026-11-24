@@ -18,6 +18,10 @@ export const SHARED = {
   uCam: { value: new THREE.Vector3() },
 };
 
+// [A4] doğal çim rengi: CC0 çim dokusunun ortalaması sarımsı (sRGB 145,135,93) ve çimen "sarı-yeşil" görünüyordu.
+// Doku ayrıntısı (parlaklık) korunur, renk doğal yeşile çekilir; n: 0 = gür, 1 = kuru (hafif) çim.
+export const NAT_GRASS = `vec3 natGrass(vec3 a, float n){ float l = dot(a, vec3(0.2126, 0.7152, 0.0722)); return mix(a, l * mix(vec3(0.40, 0.80, 0.14), vec3(0.62, 0.78, 0.24), n), 0.85); }`;
+
 const HASH = `
 float hsh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 `;
@@ -110,6 +114,7 @@ export function terrainMaterial(maskTex, quality, { slab = false } = {}) {
         ${slab ? '#define SLAB' : ''}
         varying vec3 vWP; varying vec3 vWN;
         uniform sampler2D tMask, tNoise, tAA, tAN, tPA, tPN, tCA, tCN, tGA, tGN;
+        ${NAT_GRASS}
         uniform float uWet, uRain, uTime;
         ${HASH}
         uniform float uNight;
@@ -143,7 +148,7 @@ export function terrainMaterial(maskTex, quality, { slab = false } = {}) {
         cA = mix(cA, cA * (pr < 0.08 ? 0.72 : 1.25), pat);
         cA *= 1.0 - smoothstep(0.66, 0.8, nzM.g) * 0.35;
         vec3 cP = aP.rgb * (0.9 + nzL.g * 0.2);
-        vec3 cG = aG.rgb * mix(vec3(1.0), vec3(1.12, 1.0, 0.75), nzL.b);
+        vec3 cG = natGrass(aG.rgb, nzL.b * 0.6); // [A4]
         vec3 cDirt = mix(vec3(0.15, 0.12, 0.085), vec3(0.21, 0.18, 0.13), nzM.r) * (0.75 + aG.g * 0.6);
         vec3 alb = cA * b.x + cP * b.y + cG * b.z + aC.rgb * b.w + cDirt * bD;
         tR = aA.a * b.x + aP.a * b.y + aG.a * b.z + aC.a * b.w + 0.95 * bD;

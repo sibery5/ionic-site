@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FOREST } from './map.js';
 import { MOUNTAIN, terrainHeight, roadDistance, naturalHeight, initMountain } from './terrain.js';
-import { SHARED, pbrMaterial, markingMaterial } from './shaders.js';
+import { SHARED, NAT_GRASS, pbrMaterial, markingMaterial } from './shaders.js';
 import { asphaltPBR, grassPBR, ashlarPBR, steelPBR, noiseTexture, fbm, vnoise } from '../core/textures.js';
 import { RNG } from '../core/util.js';
 
@@ -77,6 +77,7 @@ export function mountainMaterial(q) {
       .replace('#include <common>', `#include <common>
         varying vec2 vMt; varying vec3 vWP; varying vec3 vWN;
         uniform sampler2D tGA, tGN, tRA, tRN, tSA, tSN, tNoise; uniform float uWet;
+        ${NAT_GRASS}
         vec3 mN; float mR;`)
       .replace('#include <map_fragment>', `
         vec3 wn = normalize(vWN); vec2 wp = vWP.xz;
@@ -92,7 +93,8 @@ export function mountainMaterial(q) {
         rockW = max(rockW, smoothstep(0.72, 0.8, nzL.b + nzM.g * 0.2) * 0.9); // kaya çıkıntıları
         float grav = vMt.x; // yol banketi
         float soil = clamp(smoothstep(0.5, 0.68, nzL.g + (nzM.b - 0.5) * 0.3) + vMt.y, 0.0, 1.0); // toprak / iğne yaprak örtüsü
-        vec3 cG = gA.rgb * mix(vec3(0.92, 1.0, 0.82), vec3(1.15, 1.02, 0.7), nzL.r) * (0.85 + nzM.a * 0.2);
+        // [A4] doğal yeşil (eski renk çarpanı dokunun sarılığını artırıyordu); güneye bakan yamaçlar biraz daha kuru
+        vec3 cG = natGrass(gA.rgb, clamp(nzL.r * 0.55 + max(wn.z, 0.0) * 0.3, 0.0, 1.0)) * (0.85 + nzM.a * 0.2);
         vec3 cSoil = mix(vec3(0.2, 0.15, 0.1), vec3(0.27, 0.2, 0.13), nzM.r) * (0.75 + sA.r * 0.5);
         vec3 cNeedle = vec3(0.24, 0.16, 0.09) * (0.8 + gA.g * 0.6);
         vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil * (1.0 - rockW));
@@ -103,6 +105,9 @@ export function mountainMaterial(q) {
         mN = mix(mix(gN.xyz, rN.xyz, rockW), sN.xyz, grav);
         float wet = uWet * (1.0 - smoothstep(0.3, 0.6, slope) * 0.3);
         alb *= 1.0 - 0.35 * wet; mR = mix(mR, 0.35, wet * 0.7);
+        // [A4] hava perspektifi: uzak yamaçlar soluklaşır ve maviye kayar (sis başlamadan önce derinlik hissi)
+        float aD = smoothstep(220.0, 1500.0, distance(vWP, cameraPosition));
+        alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))) * vec3(0.82, 0.95, 1.2), aD * 0.5);
         diffuseColor.rgb *= alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mR;')
       .replace('#include <normal_fragment_maps>', 'vec3 mapN = mN * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
@@ -112,6 +117,83 @@ export function mountainMaterial(q) {
   mat.customProgramCacheKey = () => 'mountainGround';
   _mmat = mat;
   return mat;
+}
+
+// ---------- [A4] dağ çimeni: kameranın çevresinde örneklenmiş öbekler, tek çizim çağrısı ----------
+// Yükseklik ve çim maskesi (eğim < ~0,3, yol/banket ve dağ evi dışı) bir kez yarım-float dokuya yazılır; öbekler ızgaraya
+// gölgelendiricide oturur (karede CPU işi yok). Uzaklıkla küçülerek kaybolur (saydamlık yok, sıralama maliyeti yok).
+function mountainGrass(M, q) {
+  const nx = M.nx, nz = M.nz, H = M.h, data = new Uint16Array(nx * nz * 4), toH = THREE.DataUtils.toHalfFloat;
+  const cab = M.cabin;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = M.x0 + i * M.res, z = M.z0 + j * M.res;
+    const gx = (H[j * nx + Math.min(nx - 1, i + 1)] - H[j * nx + Math.max(0, i - 1)]) / (2 * M.res);
+    const gz = (H[Math.min(nz - 1, j + 1) * nx + i] - H[Math.max(0, j - 1) * nx + i]) / (2 * M.res);
+    const slope = 1 - 1 / Math.sqrt(1 + gx * gx + gz * gz);
+    let m = 1 - THREE.MathUtils.smoothstep(slope, 0.16, 0.3);
+    m *= THREE.MathUtils.smoothstep(M.near[k], M.hw + M.shoulder + 0.8, M.hw + M.shoulder + 2.5);
+    m *= THREE.MathUtils.smoothstep(Math.hypot(x - cab.x, z - cab.z), 9, 13);
+    data[k * 4] = toH(H[k]); data[k * 4 + 1] = toH(m); data[k * 4 + 2] = 0; data[k * 4 + 3] = toH(1);
+  }
+  const tex = new THREE.DataTexture(data, nx, nz, THREE.RGBAFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  const radius = q === 'high' ? 40 : 30, spacing = q === 'high' ? 0.5 : 0.6, N = Math.ceil((radius * 2) / spacing);
+  // öbek: 5 ince sivri yaprak (üçgen), tabanda koyu, uçta açık
+  const pos = [], nrm = [], tip = [];
+  for (let b = 0; b < 5; b++) {
+    const a = b * 2.4, r = 0.05 + (b % 2) * 0.06, ox = Math.cos(a) * r, oz = Math.sin(a) * r, w = 0.035, h = 0.26 + (b % 3) * 0.07;
+    const lx = Math.cos(a) * 0.09, lz = Math.sin(a) * 0.09, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    pos.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, ox + lx, h, oz + lz);
+    nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0); tip.push(0, 0, 1);
+  }
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
+  const grid = new Float32Array(N * N * 2);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { grid[(j * N + i) * 2] = i; grid[(j * N + i) * 2 + 1] = j; }
+  geo.setAttribute('aGrid', new THREE.InstancedBufferAttribute(grid, 2));
+  geo.instanceCount = N * N;
+  const uOrigin = { value: new THREE.Vector2() };
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.92 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tHM: { value: tex }, uOrigin, uSpacing: { value: spacing }, uRadius: { value: radius }, uTime: SHARED.uTime, uCam: SHARED.uCam,
+      uM: { value: new THREE.Vector4(M.x0, M.z0, 1 / (M.res * nx), 1 / (M.res * nz)) }, uHalf: { value: new THREE.Vector2(0.5 / nx, 0.5 / nz) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        attribute vec2 aGrid; attribute float aTip; uniform sampler2D tHM; uniform vec2 uOrigin, uHalf; uniform vec4 uM; uniform float uSpacing, uRadius, uTime; uniform vec3 uCam;
+        varying float vTip; varying vec3 vGC;
+        float gh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
+      .replace('#include <begin_vertex>', `
+        vec2 cell = uOrigin + aGrid * uSpacing;
+        float rr = gh(cell * 1.31);
+        vec2 wpos = cell + (vec2(gh(cell + 1.3), gh(cell + 7.1)) - 0.5) * uSpacing * 1.4;
+        vec4 hm = texture2D(tHM, (wpos - uM.xy) * uM.zw + uHalf);
+        float dist = length(wpos - uCam.xz);
+        float patchy = smoothstep(0.25, 0.6, gh(floor(wpos / 3.0)) * 0.6 + hm.g * 0.5);
+        float s = smoothstep(0.35, 0.8, hm.g) * patchy * (1.0 - smoothstep(uRadius * 0.5, uRadius, dist)) * (0.7 + rr * 0.6);
+        float ang = rr * 6.2831; float ca = cos(ang), sa = sin(ang);
+        vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * (0.8 + gh(cell + 3.3) * 0.6), position.x * sa + position.z * ca) * s;
+        transformed.xz += sin(uTime * vec2(1.9, 1.4) + wpos * vec2(0.35, 0.27)) * 0.06 * aTip * s;
+        transformed += vec3(wpos.x, hm.r - 0.03, wpos.y);
+        vTip = aTip;
+        vGC = mix(vec3(0.075, 0.15, 0.03), vec3(0.12, 0.17, 0.045), gh(cell + 5.7));`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip; varying vec3 vGC;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGC * mix(0.45, 1.25, vTip);');
+  };
+  mat.envMapIntensity = 0.3;
+  mat.customProgramCacheKey = () => 'mountainGrass';
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'mountainGrass';
+  mesh.visible = false;
+  // city.near öğesi gibi: her karede kamera konumuyla çağrılır
+  mesh.userData.update = (cx, cz) => {
+    const on = cx > M.x0 - radius && cx < M.x1 + radius && cz > M.z0 - radius && cz < M.z1 + radius;
+    mesh.visible = on;
+    if (on) uOrigin.value.set(Math.floor((cx - radius) / spacing) * spacing, Math.floor((cz - radius) / spacing) * spacing);
+  };
+  mesh.userData.N = N;
+  return mesh;
 }
 
 // ---------- kurulum ----------
@@ -258,6 +340,8 @@ export function buildMountainWorld(city) {
   for (const x of [-4.5, -1.5, 1.5, 4.5]) cols.addCircle(cab.x + x, cab.z + 6.0, 0.12, cy, cy + 2.9, 'cabinPost');
   cols.add(cab.x - 4.0, cab.z - 2.0, cab.x - 3.2, cab.z - 1.0, cy, cy + 6.8, 'chimney');
   city.addLight(cab.x - 0.3, cy + 2.6, cab.z + 6.2, 0xffb060, 0.8, true, cy + 0.03);
+  // [A4] yakın çimen öbekleri (yalnız dağdayken görünür; düşük kalitede yok)
+  if (q !== 'low') { const gr = mountainGrass(M, q); city.group.add(gr); city.near.push(gr.userData); out.grass = gr; }
   return out;
 }
 
