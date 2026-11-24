@@ -26,7 +26,7 @@ function idm(v, v0, s, dv, A, T) {
 
 // Kenarın düğüm a'dan b'ye genişliği
 function edgeWidth(a, b) { for (const e of a.edges) if (e.a === b || e.b === b) return e.width; return 11; }
-function laneFor(ai, a, b) { const w = edgeWidth(a, b); if (w >= 16) return ai.outer ? 5.8 : 2.1; return 2.5; }
+function laneFor(ai, a, b) { const w = edgeWidth(a, b); if (w >= 20) return ai.outer ? 4.9 : 1.9; if (w >= 16) return ai.outer ? 5.8 : 2.1; return 2.5; } // [şehir] ≥ 20: E-5 (3 m şerit ortaları)
 
 // Polis takibi: yol grafiğinde oyuncuya A* rotası; chooseNext için bir sonraki düğüm
 function routeNext(mgr, v, node, prev, target) {
@@ -142,6 +142,8 @@ export function driveVehicleAI(mgr, v, dt) {
     else { const rem = sl - C.sP; tx = C.px + N.fx * rem; tz = C.pz + N.fz * rem; }
     const toCorner = C.sP - s;
     ai.toCorner = toCorner;
+    // [şehir] Ş1: otoyolda (E-5 tabliye/rampa kenarı) seyir hızı ~80 km/s
+    if (ai.mode === 'traffic' && (ai.from.hw || ai.to.hw)) desired = Math.max(desired, Math.min(v.def.maxSpeed * 0.8, 22));
     if (Math.abs(turn) > 0.5) {
       // viraj hızı: yanal ivme ~3 m/s² ile sınırlı yumuşak yavaşlama
       const vTurn = 5.5 + Math.max(0, toCorner) * 0.25;
@@ -264,7 +266,7 @@ export function driveVehicleAI(mgr, v, dt) {
     const range = 8 + Math.abs(sp) * 2.2;
     if (ai.ignoreT > 0) ai.ignoreT -= dt;
     for (const o of mgr.list) {
-      if (o === v || o.kind === 'air' || o.pos.y > 2) continue;
+      if (o === v || o.kind === 'air' || Math.abs(o.pos.y - v.pos.y) > 2.5) continue; // [şehir] aynı kat (viyadük altı/üstü ayrı)
       const dx = o.pos.x - v.pos.x, dz = o.pos.z - v.pos.z;
       if (Math.abs(dx) > 45 || Math.abs(dz) > 45) continue;
       if (ai.ignoreT > 0 && o === ai.ignore) continue;
@@ -277,7 +279,8 @@ export function driveVehicleAI(mgr, v, dt) {
       if (gp < gap) { gap = gp; blocker = o; leadV = Math.max(0, o.vx * fx + o.vz * fz); }
     }
     ai.pedBlock = false;
-    const pedCheck = (x, z, isPl) => {
+    const pedCheck = (x, z, isPl, y) => {
+      if (Math.abs(y - v.pos.y) > 2.5) return; // [şehir] viyadük altındaki/üstündeki yaya başka katta
       const dx = x - v.pos.x, dz = z - v.pos.z;
       const fd = dx * fx + dz * fz;
       if (fd < 0.5 || fd > range + v.def.len * 0.5) return;
@@ -285,8 +288,8 @@ export function driveVehicleAI(mgr, v, dt) {
       const gp = fd - v.def.len * 0.5 - 0.6;
       if (gp < gap) { gap = gp; blocker = null; leadV = 0; ai.pedBlock = true; ai.pedPlayer = isPl; }
     };
-    if (!player.vehicle && !player.inInterior) pedCheck(player.pos.x, player.pos.z, true);
-    for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.passengerOf && !n.cargoOf && Math.abs(n.pos.x - v.pos.x) < 30 && Math.abs(n.pos.z - v.pos.z) < 30) pedCheck(n.pos.x, n.pos.z, false);
+    if (!player.vehicle && !player.inInterior) pedCheck(player.pos.x, player.pos.z, true, player.pos.y);
+    for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.passengerOf && !n.cargoOf && Math.abs(n.pos.x - v.pos.x) < 30 && Math.abs(n.pos.z - v.pos.z) < 30) pedCheck(n.pos.x, n.pos.z, false, n.pos.y);
     if (ai.pedBlock) ai.honkFor = (ai.honkFor || 0) + dt * (ai.pedPlayer ? 1 : 0.5); else ai.honkFor = Math.max(0, (ai.honkFor || 0) - dt);
     ai.blocker = blocker;
     // [kanun] sirenli takip aracı yavaş giden / kenara çekilen aracın arkasında sürünmez: karşı şerit boşsa sollar
@@ -337,7 +340,7 @@ export function driveVehicleAI(mgr, v, dt) {
     // oyuncuya kaçınma: karşıdan hızla gelen oyuncu aracı veya önüne fırlayan oyuncu
     if (ai.mode === 'traffic') {
       const pv = player.vehicle;
-      if (pv && !player.inInterior) {
+      if (pv && !player.inInterior && Math.abs(pv.pos.y - v.pos.y) < 2.5) { // [şehir] aynı kat
         const dx = pv.pos.x - v.pos.x, dz = pv.pos.z - v.pos.z;
         const fd = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
         const close = (v.vx - pv.vx) * (dx / (Math.hypot(dx, dz) || 1)) + (v.vz - pv.vz) * (dz / (Math.hypot(dx, dz) || 1));

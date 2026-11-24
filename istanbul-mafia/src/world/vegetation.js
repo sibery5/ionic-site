@@ -1,5 +1,6 @@
 // Bitki örtüsü: çınar, ıhlamur (cadde), servi, fıstık çamı, palmiye (yaprak kartları + rüzgâr), laleli çiçek
 // tarhları, çit (şimşir), oyun parkları ve çeşmeler. Ağaçlar yakın/uzak örnekleyici ile tek çizimde.
+import { propBlocked } from './highway_profile.js'; // [şehir] Ş1
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RNG } from '../core/util.js';
@@ -89,7 +90,7 @@ export function buildVegetation(city) {
   }
   const col = new THREE.Color();
   const tree = (k, x, z, s, y = 0.15) => {
-    if (!isLand(x, z)) return;
+    if (!isLand(x, z) || (y < 1 && propBlocked(x, z))) return; // [şehir] viyadük/tünel/üst geçit altında ağaç yok
     const ry = rng.float(0, 6.28);
     inst[k].trunk.addTRS(x, y, z, ry, s, s, s);
     const h = k === 'cypress' ? 0.3 : k === 'palm' ? 0.28 : 0.25 + rng.float(-0.03, 0.03);

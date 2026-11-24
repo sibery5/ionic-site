@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RNG } from '../core/util.js';
 import { glowTexture, AD_COUNT, PROP_UV, grassPBR } from '../core/textures.js';
 import { isLand, SIDEWALK, BRIDGES, inBridge } from './map.js';
+import { propBlocked } from './highway_profile.js'; // [şehir] Ş1
 import { GeoBuilder, ChunkMerger } from './instancer.js';
 import { SHARED, pbrMaterial } from './shaders.js';
 
@@ -171,7 +172,7 @@ export function buildStreetProps(city) {
         if (rd.bridge && side === 1 && ((t / 26) | 0) % 2) continue;
         const off = side * (hw + (rd.bridge ? -0.6 : 0.7));
         const [x, z] = at(t, off);
-        if (!isLand(x, z)) continue;
+        if (!isLand(x, z) || propBlocked(x, z)) continue; // [şehir] viyadük/tünel/üst geçit altında lamba yok
         const rot = horiz ? (side > 0 ? 0 : Math.PI) : (side > 0 ? -Math.PI / 2 : Math.PI / 2);
         lamps.push([x, z, rot]);
         const classic = historic && !rd.bridge;
@@ -195,7 +196,7 @@ export function buildStreetProps(city) {
       for (let t = hw + 14; t < len - hw - 12; t += r.float(7, 15)) {
         if (((t - hw - 10) % 26 + 26) % 26 < 2.5) continue; // lambaya çok yakın
         const [x, z] = at(t, curb);
-        if (!isLand(x, z) || nearDoor(x, z, 2.6)) continue;
+        if (!isLand(x, z) || nearDoor(x, z, 2.6) || propBlocked(x, z)) continue; // [şehir]
         const k = r.next();
         const rot = faceRot(-side);
         if (main && k < 0.045) {
@@ -244,7 +245,7 @@ export function buildStreetProps(city) {
     // köşe babaları
     for (const tt of [hw + 3.5, len - hw - 3.5]) for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
       const [x, z] = at(tt + (tt < len / 2 ? k * 1.4 : -k * 1.4), side * (hw + 0.35));
-      if (!isLand(x, z) || inBridge(x, z)) continue; // köprü rampasında tabliyeye gömülmesin
+      if (!isLand(x, z) || inBridge(x, z) || propBlocked(x, z)) continue; // köprü rampasında tabliyeye gömülmesin
       P.bollard.addTRS(x, 0.15, z, 0); cols.breakable(cols.addCircle(x, z, 0.09, 0, 1.05, 'bollard'), 'bollard', 40, P.bollard, x, 0.15, z, 0);
     }
     // eski semtlerde ahşap elektrik/telefon direkleri ve telleri
@@ -253,7 +254,7 @@ export function buildStreetProps(city) {
       const side = r.chance(0.5) ? 1 : -1;
       for (let t = hw + 6; t < len - hw - 4; t += 28) {
         const [x, z] = at(t, side * (hw + SIDEWALK - 0.5));
-        if (!isLand(x, z) || nearDoor(x, z, 1.5)) { prev = null; continue; }
+        if (!isLand(x, z) || nearDoor(x, z, 1.5) || propBlocked(x, z)) { prev = null; continue; } // [şehir]
         P.pole.addTRS(x, 0.15, z, horiz ? 0 : Math.PI / 2);
         cols.addCircle(x, z, 0.16, 0, 9.2, 'pole');
         if (prev) for (const o of [-0.75, 0, 0.75]) {

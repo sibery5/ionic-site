@@ -1,6 +1,7 @@
 // İstanbul harita düzeni: Boğaz, Haliç, Marmara, köprüler, semtler, yollar, adalar ve parseller.
 // Gerçek coğrafyadan esinlenen ölçekli, prosedürel bir yerleşim.
 import { RNG, clamp } from '../core/util.js';
+import { E5, HW_W } from './highway_profile.js'; // [şehir] Ş1
 
 export const WORLD_MIN = -1000;
 export const WORLD_MAX = 1000;
@@ -234,8 +235,33 @@ export class CityMap {
     // bağlantısız düğümleri temizle
     this.nodes = this.nodes.filter((n) => n.edges.length > 0);
     this.nodes.forEach((n, i) => (n.id = i));
+    this.buildHighwayGraph(); // [şehir] Ş1: rastgele sayı dizisine dokunmaz (bina/görev yerleri aynı kalır)
     this.buildBlocks();
     this.assignSpecials();
+  }
+
+  // [şehir] Ş1 — E-5 viyadüğünü yol grafiğine bağlar. Tabliye düğümleri `nodes` listesine girmez (nearestNode, ışık,
+  // yaya geçidi, park yeri onları görmez; zemindeki aynı x,z'deki kavşakla karışmaz) ve kenarları `edges` listesine girmez
+  // (rastgele doğma noktası tabliyede çıkmaz); trafik ve A* onlara rampa kenarları üzerinden ulaşır.
+  // Rampaların oturduğu iki zemin kesimi (rampa tam yol genişliğinde) grafikten çıkar; boyası/asfaltı `roads`'ta kalır.
+  buildHighwayGraph() {
+    this.hwNodes = []; this.hwEdges = [];
+    const N = E5.nodes, z = E5.z;
+    const gW = this.nodeMap.get(`${N.groundW},${z}`), gE = this.nodeMap.get(`${N.groundE},${z}`);
+    const gWd = this.nodeMap.get(`${N.deckW},${z}`), gEd = this.nodeMap.get(`${N.deckE},${z}`);
+    if (!gW || !gE || !gWd || !gEd) { console.error('E-5: zemin düğümü bulunamadı'); return; }
+    const cut = (a, b) => {
+      const e = a.edges.find((x) => this.other(x, a) === b);
+      if (!e) return;
+      a.edges.splice(a.edges.indexOf(e), 1); b.edges.splice(b.edges.indexOf(e), 1);
+      this.edges.splice(this.edges.indexOf(e), 1);
+    };
+    cut(gW, gWd); cut(gEd, gE);
+    this.edges.forEach((e, i) => (e.id = i));
+    const hw = (x) => { const n = { id: 100000 + this.hwNodes.length, x, z, edges: [], hw: true }; this.hwNodes.push(n); return n; };
+    const dW = hw(N.deckW), dE = hw(N.deckE);
+    const link = (a, b) => { const e = { id: 100000 + this.hwEdges.length, a, b, width: HW_W, len: Math.hypot(a.x - b.x, a.z - b.z), hw: true }; this.hwEdges.push(e); a.edges.push(e); b.edges.push(e); };
+    link(gW, dW); link(dW, dE); link(dE, gE);
   }
 
   roadWidth(axis, v) {
