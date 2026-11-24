@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GeoBuilder } from './instancer.js';
 import { makeCanvas } from '../core/textures.js';
-import { E5, HW_DECK, HW_W, HW_LANE, e5DeckY, TUNNELS, FOOTBRIDGES, FB, footbridgeParts } from './highway_profile.js';
+import { E5, HW_DECK, HW_W, HW_RAMP, HW_LANE, e5DeckY, TUNNELS, FOOTBRIDGES, FB, footbridgeParts } from './highway_profile.js';
 
 const ASPH = 0x34363a, CONC = 0xa8a49c, CONC_D = 0x8d8a83, BAR = 0xc9c6bf, LINE = 0xeeeee6, STEEL = 0x5d6a72, GREEN = 0x0f6a3a, GRASS = 0x55743c;
 const GIRDER = 1.2; // tabliye kalınlığı (yol yüzeyinden kiriş altına)
@@ -86,31 +86,42 @@ export function buildHighways(city) {
   // ================= E-5 viyadüğü =================
   {
     const zc = E5.z, hw = HW_W / 2, xs = e5Samples(), top = (x) => e5DeckY(x) + 0.03;
-    // yol yüzeyi, yan yüzler, alt yüz
-    gb.add(sweepStrip(xs, zc, -hw, hw, top, top), { color: ASPH, rough: 0.92 });
-    gb.add(sweepStrip(xs, zc, -hw, -hw, deckBottom, top), { color: CONC, rough: 0.85 });
-    gb.add(sweepStrip(xs, zc, hw, hw, top, deckBottom), { color: CONC, rough: 0.85 });
-    const flat = xs.filter((x) => !isRamp(x) || Math.abs(x - E5.rampW[1]) < 0.01 || Math.abs(x - E5.rampE[1]) < 0.01);
-    gb.add(sweepStrip(flat, zc, hw, -hw, deckBottom, deckBottom), { color: CONC_D, rough: 0.9 });
-    // rampa dolgusunun bittiği yerde dayanak (kenar ayak) duvarları: altından geçen ara sokağa bakar
-    for (const xa of [E5.rampW[1], E5.rampE[1]]) gb.add(quads([[[xa, 0, zc - hw], [xa, 0, zc + hw], [xa, HW_DECK - GIRDER, zc + hw], [xa, HW_DECK - GIRDER, zc - hw]]]), { color: CONC_D, rough: 0.9 });
+    // Kesimler: rampalar yol genişliğinde (2 × 2 şerit, yarı genişlik HW_RAMP: kaldırım ve bina kapıları açık kalır),
+    // yükseltilmiş tabliye 2 × 3 şerit (yarı genişlik 10; altındaki kaldırım yürünür).
+    const xW = xs.filter((x) => x <= E5.rampW[1] + 0.01), xF = xs.filter((x) => x >= E5.rampW[1] - 0.01 && x <= E5.rampE[1] + 0.01), xE = xs.filter((x) => x >= E5.rampE[1] - 0.01);
+    const bTop = (x) => e5DeckY(x) + 0.85, bBase = (x) => e5DeckY(x) + 0.03, lineY = (x) => e5DeckY(x) + 0.05;
+    const segment = (X, h, lanes) => {
+      gb.add(sweepStrip(X, zc, -h, h, top, top), { color: ASPH, rough: 0.92 });
+      gb.add(sweepStrip(X, zc, -h, -h, deckBottom, top), { color: CONC, rough: 0.85 });
+      gb.add(sweepStrip(X, zc, h, h, top, deckBottom), { color: CONC, rough: 0.85 });
+      // New Jersey bariyerleri: iki kenar + orta refüj
+      sweepBox(gb, X, zc, -h, -h + 0.55, bBase, bTop, { color: BAR, rough: 0.8 });
+      sweepBox(gb, X, zc, h - 0.55, h, bBase, bTop, { color: BAR, rough: 0.8 });
+      sweepBox(gb, X, zc, -0.35, 0.35, bBase, bTop, { color: BAR, rough: 0.8 });
+      // şerit çizgileri: kenar (sürekli), şerit ayırıcı (kesikli 4 m / 10 m)
+      for (const sg of [-1, 1]) {
+        for (const off of [0.75, h - 0.75]) gb.add(sweepStrip(X, zc, sg * off - 0.08, sg * off + 0.08, lineY, lineY), { color: LINE, rough: 0.6 });
+        for (let k = 1; k < lanes; k++) {
+          const off = sg * (0.4 + k * HW_LANE);
+          for (let x = X[0] + 6; x < X[X.length - 1] - 6; x += 10) gb.add(sweepStrip([x, x + 2, x + 4], zc, off - 0.07, off + 0.07, lineY, lineY), { color: LINE, rough: 0.6 });
+        }
+      }
+    };
+    segment(xW, HW_RAMP, 2); segment(xF, hw, 3); segment(xE, HW_RAMP, 2);
+    gb.add(sweepStrip(xF, zc, hw, -hw, deckBottom, deckBottom), { color: CONC_D, rough: 0.9 });
+    // rampa dolgusunun bittiği yerde dayanak (kenar ayak) duvarları: altından geçen ara sokağa bakar; genişleme basamağı kapatılır
+    for (const [xa, sx] of [[E5.rampW[1], 1], [E5.rampE[1], -1]]) {
+      gb.add(quads([[[xa, 0, zc - hw], [xa, 0, zc + hw], [xa, HW_DECK - GIRDER, zc + hw], [xa, HW_DECK - GIRDER, zc - hw]]]), { color: CONC_D, rough: 0.9 });
+      for (const sg of [-1, 1]) {
+        const za = sg * HW_RAMP, zb = sg * hw;
+        gb.add(quads([[[xa, HW_DECK - GIRDER, zc + za], [xa, HW_DECK - GIRDER, zc + zb], [xa, HW_DECK + 0.85, zc + zb], [xa, HW_DECK + 0.85, zc + za]]]), { color: CONC, rough: 0.85 });
+        gb.box(0.55, 0.82, Math.abs(zb - za), { x: xa + sx * 0.28, z: zc + (za + zb) / 2, y: HW_DECK + 0.03, color: BAR, rough: 0.8 });
+        box(xa, zc + Math.min(za, zb), xa + sx * 0.55, zc + Math.max(za, zb), HW_DECK - GIRDER, HW_DECK + 0.85, 'barrier', true);
+      }
+    }
     // dayanak duvarı çarpışması: viyadük altındaki zemin yolu burada biter (araç/yaya rampa dolgusuna giremez)
     box(E5.rampW[1] - 0.6, zc - hw, E5.rampW[1], zc + hw, 0, HW_DECK - GIRDER, 'abutment');
     box(E5.rampE[1], zc - hw, E5.rampE[1] + 0.6, zc + hw, 0, HW_DECK - GIRDER, 'abutment');
-    // kiriş kenarı (görsel kalınlık çizgisi) ve New Jersey bariyerleri: iki kenar + orta refüj
-    const bTop = (x) => e5DeckY(x) + 0.85, bBase = (x) => e5DeckY(x) + 0.03;
-    sweepBox(gb, xs, zc, -hw, -hw + 0.55, bBase, bTop, { color: BAR, rough: 0.8 });
-    sweepBox(gb, xs, zc, hw - 0.55, hw, bBase, bTop, { color: BAR, rough: 0.8 });
-    sweepBox(gb, xs, zc, -0.35, 0.35, bBase, bTop, { color: BAR, rough: 0.8 });
-    // şerit çizgileri: kenar (sürekli), şerit ayırıcı (kesikli 4 m / 10 m)
-    const lineY = (x) => e5DeckY(x) + 0.05;
-    for (const s of [-1, 1]) {
-      for (const off of [0.75, hw - 0.75]) gb.add(sweepStrip(xs, zc, s * off - 0.08, s * off + 0.08, lineY, lineY), { color: LINE, rough: 0.6 });
-      for (let k = 1; k < 3; k++) {
-        const off = s * (0.4 + k * HW_LANE);
-        for (let x = E5.x0 + 6; x < E5.x1 - 6; x += 10) gb.add(sweepStrip([x, x + 2, x + 4], zc, off - 0.07, off + 0.07, lineY, lineY), { color: LINE, rough: 0.6 });
-      }
-    }
     // çarpışma: yol yüzeyi (yaya desteği, araçlar 'bridgeDeck'i yok sayar), bariyerler ve ramp yan duvarları
     for (let i = 0; i < xs.length - 1; i++) {
       const xa = xs[i], xb = xs[i + 1], step = xb - xa;
@@ -119,9 +130,9 @@ export function buildHighways(city) {
         for (const [z0, z1] of [[-hw, -hw + 0.55], [hw - 0.55, hw], [-0.35, 0.35]]) box(xa, zc + z0, xb, zc + z1, HW_DECK - GIRDER, HW_DECK + 0.85, 'barrier', true);
         continue;
       }
-      const t = (e5DeckY(xa) + e5DeckY(xb)) / 2;
-      if (t > 0.1) box(xa, zc - hw, xb, zc + hw, 0, t, 'bridgeDeck');
-      for (const [z0, z1] of [[-hw, -hw + 0.55], [hw - 0.55, hw]]) box(xa, zc + z0, xb, zc + z1, 0, t + 0.85, 'barrier', true); // dolgu rampa: yan duvar zeminden
+      const t = (e5DeckY(xa) + e5DeckY(xb)) / 2, h = HW_RAMP;
+      if (t > 0.1) box(xa, zc - h, xb, zc + h, 0, t, 'bridgeDeck');
+      for (const [z0, z1] of [[-h, -h + 0.55], [h - 0.55, h]]) box(xa, zc + z0, xb, zc + z1, 0, t + 0.85, 'barrier', true); // dolgu rampa: yan duvar zeminden
       if (t > 0.3) box(xa, zc - 0.35, xb, zc + 0.35, t - 0.3, t + 0.85, 'barrier', true);
     }
     // ayaklar: orta refüjde yuvarlak kolon + çekiç başlık (kavşak kutularında yok)
@@ -242,7 +253,7 @@ export function buildHighways(city) {
     city.group.add(sm);
   }
   // rampaların oturduğu zemin kesimindeki yol çizgileri (rampa altında kalır) temizlenir
-  city.markList = city.markList.filter(([x, , z]) => !(Math.abs(z - E5.z) < HW_W / 2 + 0.5 && (x > E5.rampW[0] - 1 && x < E5.rampW[1] || x < E5.rampE[0] + 1 && x > E5.rampE[1])));
+  city.markList = city.markList.filter(([x, , z]) => !(Math.abs(z - E5.z) < HW_RAMP + 0.5 && (x > E5.rampW[0] - 1 && x < E5.rampW[1] || x < E5.rampE[0] + 1 && x > E5.rampE[1])));
   city.highways = { tris: geo.attributes.position.count / 3, ...stats };
   return city.highways;
 }

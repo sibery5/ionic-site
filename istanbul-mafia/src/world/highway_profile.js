@@ -13,6 +13,7 @@
 export const HW_DECK = 6.0; // tabliye yol yüzeyi (alt kiriş 1,2 m → altında 4,8 m serbest yükseklik)
 export const HW_W = 20; // tabliye genişliği: 2 × (3 şerit × 3 m) + orta refüj 0,8 + kenar bariyer 2 × 0,6
 export const HW_LANE = 3.0;
+export const HW_RAMP = 8.2; // rampa yarı genişliği: 2 × 2 şerit, yol (16 m) içinde kalır — kaldırım ve bina kapıları açık
 
 // Viyadük ekseni ve kesimleri (x boyunca, z = -450)
 export const E5 = {
@@ -58,7 +59,11 @@ export function e5DeckSlope(x) {
   if (x >= ed) return -HW_DECK * rampSlope(eg - x, eg - ed);
   return 0;
 }
-export function inE5(x, z, margin = 0) { return x >= E5.x0 - margin && x <= E5.x1 + margin && Math.abs(z - E5.z) <= HW_W / 2 + margin; }
+export function inE5(x, z, margin = 0) {
+  if (x < E5.x0 - margin || x > E5.x1 + margin) return false;
+  const half = x < E5.rampW[1] || x > E5.rampE[1] ? HW_RAMP : HW_W / 2;
+  return Math.abs(z - E5.z) <= half + margin;
+}
 
 // Katmanlı karar: (x,z,y) noktasının bastığı yol yüzeyi tabliye ise yüksekliği, değilse null.
 // Rampada tabliye zemine indiği için (h küçük) zeminden gelen araç kesintisiz rampaya çıkar.
