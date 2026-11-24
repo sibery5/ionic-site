@@ -74,3 +74,26 @@ Benzetim (`node scripts/test/stream-node.mjs`, maliyetler §1'in km² değerleri
 ## 5. Doğrulanamayanlar
 - Gerçek ekran kartında kare süresi ve hücre geçişinde takılma (benzetim sanal saatle; tarayıcıda akışa bağlı katman henüz yok).
 - Orta/uzak düzey maliyet oranları (%15 / %3) tahmindir; ilk katman bağlandığında ölçülecek.
+
+## 6. Ş1 — Yol omurgası (bu tur, 2 × 2 km dünyada)
+
+Veri: `src/world/highway_profile.js` (three.js'siz: harita, fizik, araç, test ortak), yapılar: `src/world/highways.js`.
+Harita rastgele sayı dizisine dokunulmadı: bina sayısı 2 417, görev/villa/marina/liman/emniyet/askerî üs yerleri aynı.
+
+| Yapı | Konum | Ayrıntı |
+|---|---|---|
+| E-5 viyadüğü | z = −450 aksı, x −977 → 52 (≈ 1 km) | 2 × 3 şerit (3 m), orta + kenar New Jersey bariyeri, tabliye y = 6 m, kiriş altı 4,8 m; gişe yok |
+| Bağlantı rampaları | batı x −977 → −868 (%5,5), doğu x −21 → 52 (en çok %10,2) | Doğu rampası Boğaz köprüsü yaklaşımına bağlanır; dayanak duvarları altındaki yolu kapatır |
+| Araç üst geçitleri | viyadüğün altından geçen 12 ara sokak | Trafik ışığı direkleri viyadük altında kısaltıldı |
+| Ayaklar + aydınlatma | 33 m arayla orta refüjde, 45 m arayla çift kollu direk | Işık kaynağı 47 (viyadük 38 + tünel 7 + üst geçit 2) |
+| Yön levhaları | iki uçta portal | "E-5 ⟶ 15 Temmuz Şehitler Köprüsü · Üsküdar", "E-5 ⟵ Eyüpsultan · Edirne" |
+| Tüneller (aç-kapa) | Levent Tüneli x = −500 (81 m), Topkapı Tüneli x = −860 (62 m) | Beton kutu + yeşil sırt, portal adı, tavanda ışık bantları, iç gölge örtüsü |
+| Yaya üst geçitleri | x = −500, z = −160 (Beyoğlu); x = −150, z = 330 (Eminönü) | 5,4 m tabliye, kaldırım boyunca 30 basamaklı merdiven (0,18 m rıht) |
+
+Trafik YZ'si: tabliye düğümleri yol grafiğine rampa kenarlarıyla bağlı (`map.hwNodes/hwEdges`); A* ve rastgele yön seçimi otoyolu kullanır,
+otoyolda seyir ≈ 80 km/s, şerit ofsetleri 1,9 / 4,9 m. Katman ayrımı: araç yüksekliği `bridgeHeightAt(x, z, y)` (tabliyede mi, altında mı),
+önündeki aracı/yayayı yalnız aynı katta (|Δy| < 2,5 m) sayar.
+
+Ertelenenler (gerekçe): yokuşlu araç sokakları ve gerçek bayır — şehir zemini düz tek düzlem (y = 0); eğimli sokak için zemin yükseklik alanı gerekir,
+bu da Ş0 akış işiyle birlikte zemin maskesinin hücrelere bölünmesine bağlı (ikinci tur). Dar Beyoğlu sokakları / geniş bulvarlar — yol genişliği
+blok boyutunu, o da tohumlu parsel dizisini değiştirir (bütün bina ve görev yerleri kayar); dönüşüm tablosuyla ikinci turda.

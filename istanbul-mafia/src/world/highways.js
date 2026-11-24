@@ -94,6 +94,9 @@ export function buildHighways(city) {
     gb.add(sweepStrip(flat, zc, hw, -hw, deckBottom, deckBottom), { color: CONC_D, rough: 0.9 });
     // rampa dolgusunun bittiği yerde dayanak (kenar ayak) duvarları: altından geçen ara sokağa bakar
     for (const xa of [E5.rampW[1], E5.rampE[1]]) gb.add(quads([[[xa, 0, zc - hw], [xa, 0, zc + hw], [xa, HW_DECK - GIRDER, zc + hw], [xa, HW_DECK - GIRDER, zc - hw]]]), { color: CONC_D, rough: 0.9 });
+    // dayanak duvarı çarpışması: viyadük altındaki zemin yolu burada biter (araç/yaya rampa dolgusuna giremez)
+    box(E5.rampW[1] - 0.6, zc - hw, E5.rampW[1], zc + hw, 0, HW_DECK - GIRDER, 'abutment');
+    box(E5.rampE[1], zc - hw, E5.rampE[1] + 0.6, zc + hw, 0, HW_DECK - GIRDER, 'abutment');
     // kiriş kenarı (görsel kalınlık çizgisi) ve New Jersey bariyerleri: iki kenar + orta refüj
     const bTop = (x) => e5DeckY(x) + 0.85, bBase = (x) => e5DeckY(x) + 0.03;
     sweepBox(gb, xs, zc, -hw, -hw + 0.55, bBase, bTop, { color: BAR, rough: 0.8 });
