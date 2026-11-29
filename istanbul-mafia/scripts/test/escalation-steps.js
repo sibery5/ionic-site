@@ -107,10 +107,10 @@ module.exports = async (p, out) => {
     out.l1 = { foot: cnt((n) => n.faction === 'police') + W.units.length, lvl: W.level };
     W.set(2); W.dispatchT = 0; sim(8);
     out.l2 = { cars: g.vehicles.list.filter((v) => v.police && v.ai && (v.ai.mode === 'chase' || v.ai.mode === 'halt' || v.lawUnit)).length, shots };
-    W.set(3); W.hold[3] = 99; W.roadblockT = 0.1; // [O] kademe süresi dolmuş say sim(4);
+    W.set(3); W.hold[3] = 99; W.roadblockT = 0.1; sim(4); // [O] kademe süresi dolmuş say
     out.l3 = { rb: W.roadblocks.length };
     W.set(4); W.hold[4] = 99; W.swatT = 0.1; sim(4); // [kanun] özel harekât zırhlı araçla gelir (ekip araçta sayılır)
-    out.l4 = { swat: cnt((n) => n.kind === 'swat'), gear: cnt((n) => n.kind === 'swat' && n.model.gear) };
+    out.l4 = { swat: cnt((n) => n.kind === 'swat'), gear: cnt((n) => n.kind === 'swat' && n.helmet > 0 && n.model._helmet) };
     W.set(5); W.heliT = 0.1; W.armyT = 0.1; W.roadblockT = 0.1; W.clearRoadblocks(); sim(5, () => { W.hold[3] = W.hold[4] = W.hold[5] = 99; });
     out.l5 = { heli: !!W.heli, army: W.army.filter((n) => !n.dead).length, tank: W.roadblocks.some((r) => r.tank), heliY: W.heli ? Math.round(W.heli.pos.y) : 0 };
     const s0 = shots; sim(10); out.l5.lawShots = shots - s0;
