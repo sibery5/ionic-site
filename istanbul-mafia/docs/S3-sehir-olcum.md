@@ -120,3 +120,21 @@ Bellek sınırı (BEYIN V2) için: artış +%0,5 üçgen, +2 MB; villa testinin 
   viyadük altında zemin aracı y = 0'da kalır, dayanak duvarı geçilmez; iki tünel uçtan uca hasarsız; YZ aracı 41,6 sn tabliyede, 76 km/s, doğu rampasından iner;
   yaya üst geçit merdiveni 5,4 m'ye çıkılır, karşı merdivene geçilir; tabliye/rampa altında sokak eşyası 0.
 - story 18/18, story2 39/39, smoke, bridge (Boğaz + Galata; Galata geçişi Eminönü üst geçidinin altından hasarsız) geçti.
+
+## 7. İkinci tur — Ş3 havalimanı, Ş4, Ş2, Ş5 (dünya 2 × 2 km, akış bağlanmadı)
+
+| İş | Yapılan | Ölçüm / test |
+|---|---|---|
+| Ş3 havalimanı (`airport.js`) | Mevcut sınırda (185 × 605 m) iki paralel pist: 1 = 550 m (eski), 2 = 450 m — 1,2 km sığmaz. Taksi yolu + 5 bağlantı, içi yürünebilir iki katlı terminal (12 check-in bankosu, 2 bagaj bandı, uçuş bilgi panosu, 2 yürüyen merdiven oyuncuyu taşır, kapı katı + bekleme koltukları), 5 yolcu köprüsü (yürünebilir), 4 park etmiş yolcu uçağı (kurgusal "Boğaziçi Hava Yolları", çarpışmalı), 40 m kule, 2 hangar, iniş (pist 1, taksi yoluna çıkış) ve kalkış (pist 2) yapan uçaklar | sehir3 7/7; yapılar 7,5 k üçgen |
+| Ş4 (`cityplan.js`) | Otogar (Eyüp; 2 peron saçağı, 12 şehirlerarası otobüs, 4 tır, terminal binası), "Kartal Arena" stadyumu (Beşiktaş; 4 tribün × 8 sıra, ışık kuleleri, kaleler) + mevcut Kadıköy stadyumu = 2, sanayi sitesi (59 alçak depo/atölye, 3 tamirci), 2 büyük pano, bakkal 23 / market 12 (×2) | sehir4 8/8; 4,9 k üçgen |
+| Ş2 semt dokusu | Semt başına renk paleti ve tuğla/sıva oranı (kat ve kapılar aynı), Akaretler (7 bina: 5 kat tek tip tuğla), Beşiktaş bar sokağı (4 bar, teraslı) | bina sayısı 2 417 aynı |
+| Ş5 yoğunluk | `districtDensity`: yaya ×(0,7–1,35), trafik ×(0,8–1,15) oyuncunun semtine göre; havalimanı/üs/orman 0,4 | — |
+
+Bilinen eksikler: bar tabelası türün genel adını ("KAFE") gösteriyor; inen/kalkan uçaklar betikli dekor (çarpışma yok, pistte oyuncu için durmaz);
+Levent/Maslak kuleleri mevcut kule bölgesiyle bırakıldı; tamirci içi mevcut garaj iç mekânı.
+
+Son batarya (ikinci tur, tek tek): smoke geçti; story 18/18; story2 39/39; villa 11/11 (bellekten düşmedi); freeze FZ=crash: en kötü kare 51 ms,
+100 ms üstü kare 0; law8 8/8; sehir3 7/7; sehir4 8/8. collision: denetimde 1 "çarpışmasız" bank (−7, 818,8) — bankın çarpışma kutusu
+var (tarayıcıda sorgulandı: x −7,9…−6,1, z 818,4…819,0); dört denetim ışını bir yanda sahil korkuluğuna, öbür yanda yeni yerleşen
+sokak ağacına başlıyor (iki park otogar/stadyum olunca ağaç yerleşim dizisi kaydı). Gerçek eksik çarpışma değil, denetim yanlış pozitifi;
+ana dal (a668a75) denetimi 0 eksik.
