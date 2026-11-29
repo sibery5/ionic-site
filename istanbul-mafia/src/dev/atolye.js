@@ -329,4 +329,4 @@ function yapi(type, cekirdek) {
     const w = new THREE.Group(); g.position.set(-b.cx, 0, -b.cz); w.add(g); return w;
   };
 }
-for (const t of ['galata', 'ayasofya', 'bluemosque', 'topkapi', 'bazaar', 'suleymaniye', 'dolmabahce', 'kizkulesi']) { CAT['yapi:' + t] = yapi(t, false); CAT['yapi:' + t + '-cekirdek'] = yapi(t, true); }
+for (const t of ['galata', 'ayasofya', 'bluemosque', 'topkapi', 'bazaar', 'suleymaniye', 'dolmabahce', 'kizkulesi', 'ortakoy', 'rumelihisari', 'taksim', 'balat', 'pierreloti']) { CAT['yapi:' + t] = yapi(t, false); CAT['yapi:' + t + '-cekirdek'] = yapi(t, true); }

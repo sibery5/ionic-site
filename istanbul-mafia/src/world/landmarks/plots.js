@@ -22,11 +22,11 @@ export const LANDMARK_PLOTS = [
   { id: 'haydarpasa', x: 480, z: 520, yon: 0, boyut: [52, 67], harita: true, not: 'Kadıköy kıyısı' },
   { id: 'mihrimah', x: 480, z: -60, yon: 0, boyut: [52, 66], harita: true, not: 'Üsküdar iskelesi' },
   // ---- öneri (5–6. öncelik; bugün kurulmaz) ----
-  { id: 'ortakoy', x: 175, z: -480, yon: Math.PI / 2, boyut: [30, 30], harita: false, not: '15 Temmuz Köprüsü (z≈-450) Avrupa ayağının hemen kuzeyi, kıyıda' },
-  { id: 'rumelihisari', x: 150, z: -930, yon: Math.PI / 2, boyut: [90, 60], harita: false, not: 'Boğaz Avrupa kıyısı kuzeyi (Bebek marinasının z -700 ötesi), yamaçta; bugün yalı blokları' },
-  { id: 'istiklal', x: -180, z: -160, yon: 0, boyut: [14, 360], harita: false, not: 'Taksim (-250,-330) ile Tünel/Galata (-110,10) arası yaya caddesi; nostaljik tramvay hattı' },
-  { id: 'balat', x: -790, z: 230, yon: Math.PI, boyut: [120, 80], harita: false, not: 'Haliç güney kıyısı batısı (Fener-Balat), Süleymaniye\'nin batısı' },
-  { id: 'pierreloti', x: -920, z: 40, yon: Math.PI / 2, boyut: [60, 60], harita: false, not: 'Eyüp sırtı, Haliç\'in batı ucuna bakan tepe; teleferik Haliç kıyısından' },
+  { id: 'ortakoy', x: 165, z: -417, yon: Math.PI / 2, boyut: [27, 43], harita: true, not: '15 Temmuz Köprüsü Avrupa ayağının hemen güneyi (köprü z -461..-439), kıyı bloğu; cami denize (+x) bakar' },
+  { id: 'rumelihisari', x: 101, z: -723, yon: Math.PI / 2, boyut: [65, 56], harita: true, not: 'Bebek (marina z -700..-560) kuzeyi, kıyı yalı şeridinin arkasındaki yamaç bloğu; surlar denize (+x) iner' },
+  { id: 'istiklal', x: -180, z: -160, yon: 0, boyut: [14, 360], harita: false, not: 'Ş yaya yolu gerekir (yol ızgarası Ş\'nin); bu tur yalnız Taksim ucunda tramvay durağı + ray başı. Taksim (-250,-330) ile Tünel/Galata (-110,10) arası yaya caddesi; nostaljik tramvay hattı' },
+  { id: 'balat', x: -815, z: 240, yon: Math.PI, boyut: [68, 58], harita: true, not: 'Haliç güney kıyısı batısı (Fener-Balat), Süleymaniye\'nin batısı' },
+  { id: 'pierreloti', x: -924, z: 13, yon: Math.PI / 2, boyut: [105, 72], harita: true, not: 'Eyüp sırtı, Haliç\'in batı ucuna bakan tepe; teleferik Haliç kıyısından' },
   { id: 'adalar', x: 500, z: 940, yon: Math.PI, boyut: [120, 60], harita: false, not: 'Marmara (z > 820), Kadıköy limanının güneyi; harita sınırı 1000 → Ş akışlı haritası gerekir' },
 ];
 

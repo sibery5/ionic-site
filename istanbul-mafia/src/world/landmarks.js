@@ -13,6 +13,8 @@ import { buildKizKulesi } from './landmarks/kizkulesi.js';
 import { buildAyasofya } from './landmarks/ayasofya.js';
 import { buildTopkapi } from './landmarks/topkapi.js';
 import { buildKapalicarsi } from './landmarks/kapalicarsi.js';
+import { buildOrtakoy } from './landmarks/ortakoy.js';
+import { buildRumeliHisari } from './landmarks/rumelihisari.js';
 export { GALATA } from './landmarks/galata.js';
 import { M, SM, MM, LEAD, WIN, GOLD, mergeByMaterial, add, archGeo, place, windowRow, ribDome, drum, semiDome, minaret } from './landmarks/common.js';
 
@@ -253,6 +255,25 @@ function buildPalace(g, cols, W, D) {
   ribDome(g, tx, 24.3, tz, 1.9, { ribs: 8, mat: lead });
   windowRow(g, tx, tz, 2.5, 1, 4, 1, 1.2, 3, true);
   cols.add(tx - 2.5, tz - 2.5, tx + 2.5, tz + 2.5, 0, 26, 'clock');
+  // [T] denize bakan rıhtım parmaklığı + yaldızlı iki saltanat kapısı (gerçekte Hazine ve Saltanat kapıları)
+  const fz = D / 2 - 0.6, rail = M('dolRail', { color: 0x1c1f22, metalness: 0.6, roughness: 0.45 }), gold = GOLD();
+  const gates = [-W * 0.27, W * 0.27], GW2 = 3.2;
+  const edges = [-W / 2 + 0.5, ...gates.flatMap((x) => [x - GW2, x + GW2]), W / 2 - 0.5];
+  for (let i = 0; i < edges.length; i += 2) {
+    const a = edges[i], b2 = edges[i + 1], L = b2 - a, m = (a + b2) / 2;
+    add(g, new THREE.BoxGeometry(L, 0.9, 0.6), marble, m, 0.45, fz);
+    add(g, new THREE.BoxGeometry(L, 0.08, 0.08), gold, m, 2.3, fz, false);
+    const bars = []; for (let x = a + 0.2; x < b2; x += 0.3) bars.push(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 4).translate(x, 1.6, fz).toNonIndexed());
+    bars.forEach((q) => q.deleteAttribute('uv')); add(g, mergeGeometries(bars), rail, 0, 0, 0, false);
+    for (let x = a; x <= b2 + 0.01; x += Math.max(4, L / Math.max(1, Math.round(L / 6)))) add(g, new THREE.BoxGeometry(0.7, 2.6, 0.7), marble, x, 1.3, fz);
+    cols.add(a, fz - 0.35, b2, fz + 0.35, 0, 2.4, 'palaceFence');
+  }
+  for (const gx of gates) {
+    for (const sx of [-1, 1]) { add(g, new THREE.BoxGeometry(1.6, 7, 1.6), marble, gx + sx * GW2, 3.5, fz); add(g, new THREE.SphereGeometry(0.5, 10, 8), gold, gx + sx * GW2, 7.5, fz, false); cols.add(gx + sx * GW2 - 0.8, fz - 0.8, gx + sx * GW2 + 0.8, fz + 0.8, 0, 7, 'palaceGate'); }
+    add(g, new THREE.TorusGeometry(GW2 - 0.8, 0.22, 6, 18, Math.PI), gold, gx, 5.0, fz, false);
+    add(g, new THREE.BoxGeometry(GW2 * 2 + 1.6, 0.6, 1.2), marble, gx, 7.0, fz);
+    add(g, new THREE.CylinderGeometry(0.9, 0.9, 0.15, 16).rotateX(Math.PI / 2), gold, gx, 8.0, fz + 0.3, false); // tuğra madalyonu
+  }
   return { doorZ: pd / 2 + 4.2 };
 }
 
@@ -274,6 +295,8 @@ export function buildLandmark(type, b, cols) {
     }
     case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
     case 'topkapi': buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/topkapi.js
+    case 'ortakoy': buildOrtakoy(g, cols, b, landmarkDoors); break; // [T]
+    case 'rumelihisari': buildRumeliHisari(g, cols, b, landmarkDoors); break; // [T]
     case 'taksim': {
       add(g, new THREE.BoxGeometry(W, 0.12, D), SM('taksimFloor', '#b0a796', 0.05), cx, 0.06, cz, false);
       // Cumhuriyet Anıtı (soyut)
