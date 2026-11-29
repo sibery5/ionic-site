@@ -339,7 +339,7 @@ export function driveDynamics(v, dt, I) {
   v.brakeP = (v.brakeP || 0) + (brakeWant - (v.brakeP || 0)) * Math.min(1, dt * (brakeWant > (v.brakeP || 0) ? 32 : 16));
   // [deniz] D6 (3.0): binek ~1,6 g (24 m) gerçek dışıydı; ABS'li gerçek fren ~0,95-1,05 g: 100 km/s'den 38-45 m.
   // Spor araç (yüksek tutuş) üst sınırda, motosiklet ayrı (ön/arka fren dengesi, ~0,9 g), ağır araç değişmedi.
-  v.brakeDecel = heavy ? Math.min(muGrip * 1.15, 8.5) : P.snd === 'moto' ? Math.min(muGrip * 0.6, 8.6) : clamp(muGrip * 0.66, 7.5, 9.4);
+  v.brakeDecel = heavy ? Math.min(muGrip * 1.15, 8.5) : P.snd === 'moto' ? Math.min(muGrip * 0.6, 8.6) : clamp(muGrip * 0.66, 7.5, 9.2); // [AR] 9,4 -> 9,2: GT oyunda 37,8 m (hedef 38-45)
   if (throttle > 0) {
     if (fs < -0.5) { fs += v.brakeDecel * throttle * dt; if (fs > -0.5) fs = 0; } // geri giderken ileri gaz = fren ([AR] durunca sıfır, sürünme yok)
     else {

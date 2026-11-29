@@ -32,21 +32,24 @@ module.exports = async (p) => {
       const P = new (v.pos.constructor)();
       for (const w of ud.wheels) { const m = w.spin.children[0] || w.spin; m.getWorldPosition(P); const gg = (m.geometry || ud.wheels[0].spin.children[0].geometry); if (!gg.boundingSphere) gg.computeBoundingBox();
         const bb = gg.boundingBox || (gg.computeBoundingBox(), gg.boundingBox), rad = (bb.max.y - bb.min.y) / 2;
-        const gap = (P.y - rad - roadY(P.x, P.z)) * 100; if (Math.abs(gap) > Math.abs(worst)) worst = gap; }
+        const gap = (P.y - rad - (v.groundY || 0)) * 100; if (Math.abs(gap) > Math.abs(worst)) worst = gap; }
       return +worst.toFixed(1);
     };
-    const R = {};
+    const R = {}, pl0 = { x: pl.pos.x + 4, z: pl.pos.z + 4 };
     for (const type of ['sedan', 'suv', 'gt', 'bus', 'motor']) {
       const o = {};
-      let v = fresh(type); step(30); o.fitRest = fit(v);
+      // teker-yol: düz zeminde (oyuncu başlangıcı yanı, zemin 0; ölçüm yolu rampada: ön teker eğimle yükselir, karşılaştırma yanıltır)
+      let v = fresh(type); v.pos.set(pl0.x, 0, pl0.z); step(30); o.fitRest = fit(v); o.roadOff = +((roadY(v.pos.x, v.pos.z) - (v.groundY || 0)) * 100).toFixed(1);
+      v.vx = Math.sin(H0) * 60 / 3.6; v.vz = Math.cos(H0) * 60 / 3.6; v.fs = 60 / 3.6; step(15, () => hold('KeyW', v.fs < 60 / 3.6)); o.fit60 = v.groundY ? 'zemin≠0' : fit(v);
+      hold('KeyW', false); hold('KeyS', true); let fb = 0; step(20, () => { if (!v.groundY) { const f = fit(v); if (Math.abs(f) > Math.abs(fb)) fb = f; } }); o.fitBrake = fb; off();
       // tekerlek dönüşü / hız (50 km/s sabit)
       v = fresh(type, 50 / 3.6); const w0 = v.mesh.userData.wheels[0]; let a0 = w0.spin.rotation.x, ds = 0;
-      step(30, () => { hold('KeyW', v.fs < 50 / 3.6); ds += Math.abs(v.fs) * DT; }); o.fit60 = fit(v);
+      step(30, () => { hold('KeyW', v.fs < 50 / 3.6); ds += Math.abs(v.fs) * DT; });
       o.spinRatio = +((Math.abs(w0.spin.rotation.x - a0) * v.mesh.userData.wheelR) / ds).toFixed(3); off();
       // 100 -> 0 fren
-      v = fresh(type, 100 / 3.6); hold('KeyS', true); const x0 = v.pos.x, z0 = v.pos.z; let t = 0, prev = v.fs, lag = -1, fitB = 0;
-      while (v.fs > 0.3 && t < 15) { step(1); t += DT; if (lag < 0 && (prev - v.fs) / DT > 0.8 * 9.81 * 0.85) lag = t; prev = v.fs; const f = fit(v); if (Math.abs(f) > Math.abs(fitB)) fitB = f; }
-      o.brake100 = +Math.hypot(v.pos.x - x0, v.pos.z - z0).toFixed(1); o.brakeLag = +lag.toFixed(3); o.fitBrake = fitB; o.dive = +Math.abs(v.mesh.userData.chassis.rotation.x).toFixed(3);
+      v = fresh(type, 100 / 3.6); hold('KeyS', true); const x0 = v.pos.x, z0 = v.pos.z; let t = 0, prev = v.fs, lag = -1;
+      while (v.fs > 0.3 && t < 15) { step(1); t += DT; if (lag < 0 && (prev - v.fs) / DT > 0.8 * 9.81 * 0.85) lag = t; prev = v.fs; }
+      o.brake100 = +Math.hypot(v.pos.x - x0, v.pos.z - z0).toFixed(1); o.brakeLag = +lag.toFixed(3); o.dive = +Math.abs(v.mesh.userData.chassis.rotation.x).toFixed(3);
       // S basılı kalır: duruş süresi, geri azami hız; sonra geri + sol direksiyon: yaw işareti (gerçek araç: fs<0 ve sola -> heading azalır)
       let still = 0, rv = 0; step(150, () => { if (Math.abs(v.fs) < 0.05) still += DT; rv = Math.min(rv, v.fs); });
       o.stopHold = +still.toFixed(2); o.revKmh = +(-rv * 3.6).toFixed(1);
