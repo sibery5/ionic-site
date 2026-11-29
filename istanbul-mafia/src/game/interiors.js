@@ -6,19 +6,19 @@ import { RNG, formatMoney } from '../core/util.js';
 import { randomLook } from '../entities/character.js';
 import { buildWeaponModel, WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { buildCarModel } from '../entities/vehicles.js';
-import { GANGS } from './economy.js';
 import { buildBakkal, buildMarket, buildKafe, decorateGunShop } from './shop_interiors.js'; // [şehir]
 import { buildMall } from './mall.js'; // [şehir]
 import { buildApartment, safehouseSeats } from './home_interior.js'; // [şehir]
 import { windowMaterial, bindLiveOutside, installLiveOutside, liveOutsideTick, liveWindowMats } from './outside_view.js'; // [V2] [YP]
 import { Kit } from './interior_kit.js'; // [şehir]
 import { mhDeferFrame } from '../entities/charMH.js'; // [YP]
+import { castleTower, mosque as mosqueInterior, bazaar as bazaarInterior, galata as galataInterior } from './landmark_interiors.js'; // [YP]
 
 const NAMES = {
   apartment: 'Apartman Dairesi', safehouse: 'Güvenli Ev', konak: 'Reis Konağı', gun: 'Silahçı', clothes: 'Butik', food: 'Bakkal', trade: 'Karaborsa',
   dealer: 'Oto Galeri', bank: 'Banka', hospital: 'Hastane', police: 'Emniyet Müdürlüğü', estate: 'Emlakçı', cafe: 'Çay Ocağı', club: 'Gece Kulübü',
   warehouse: 'Liman Deposu', rival: 'Köşk', garage: 'Oto Tamirci', mosque: 'Cami', mosque_small: 'Mahalle Camii', bazaar: 'Kapalıçarşı', tower: 'Galata Kulesi',
-  palace: 'Dolmabahçe Sarayı', station: 'Haydarpaşa Garı',
+  palace: 'Dolmabahçe Sarayı', station: 'Haydarpaşa Garı', castle_tower: 'Hisar Kulesi', // [YP]
   armory: 'Cephanelik', // [hikâye] askeri kışla
   bakkal: 'Bakkal', market: 'Market', kafe: 'Kafe', avm: 'AVM', // [şehir]
 };
@@ -73,12 +73,13 @@ export class Interiors {
     // [YP] camlardan dışarısı: villadaki gibi canlı şehir (outside_view.js bindLiveOutside). İç mekân yerel çerçevesi binanın
     // kapı cephesine bağlanır; çizimde şehir aynı kameranın dünya karşılığıyla arkaya çizilir. Küp yakalama yok (ilk giriş işi yok).
     // Şehir dışı yapılar (askeri üs, simgeler) da kapı kaydıyla bağlanır; b.live (villa) kendi [V3] kancasını kullanır.
-    if (!b.live) { ctx.liveOut = true; installLiveOutside(g); }
+    const lm = typeof b.id === 'string' && b.id.startsWith('lm-'); // simge iç mekânları: sokağa bakan pencere yok (yön kaydı da yok)
+    if (!b.live && !lm) { ctx.liveOut = true; installLiveOutside(g); }
     if (!this._warming) mhDeferFrame(); // [YP] giriş karesinde yeni insan gövdesi birleştirilmez (dükkâncı ~20-35 ms)
     const builder = b.build || BUILDERS[type] || BUILDERS.apartment; // [villa] binanın kendi iç mekân kurucusu
     ctx.spawn = builder.call(this, ctx) || { x: 0, z: ctx.d / 2 - 1.6 };
     if (!b.live) normalizeLights(ctx.scene); // [YP] tek ışık düzeni: gölgelendiriciler iç mekânlar arasında ortak (ilk giriş donması)
-    if (!b.live) {
+    if (!b.live && !lm) {
       bindLiveOutside(ctx, door);
       scene.background = null; // renkli arka plan çizimde ekranı temizler (three: forceClear) — arkadaki şehri silmesin
       const u = ctx.update; ctx.update = (dt, t) => { liveOutsideTick(g, ctx, dt); if (u) u(dt, t); }; // pencereden görünen trafik/tekne canlı
@@ -94,7 +95,7 @@ export class Interiors {
     const g = this.game, t0 = performance.now(), r = g.renderer;
     this.warmScenes = [];
     this._warming = true;
-    const want = ['apartment', 'kafe', 'police', 'clothes', 'gun', 'bank', 'cafe', 'bakkal'];
+    const want = ['apartment', 'kafe', 'police', 'clothes', 'gun', 'bank', 'cafe', 'bakkal', 'mosque'];
     for (const type of want) {
       const door = g.city.doors.find((d) => d.building && d.building.type === type && !d.building.persist && !d.building.live);
       if (!door) continue;
@@ -598,30 +599,7 @@ const BUILDERS = {
     ctx.interact.push({ x: 0, z: 2.0, r: 1.6, label: 'Karaborsa (al / sat)', action: () => g.ui.openShop('trade') });
   },
 
-  bazaar(ctx) {
-    const g = this.game;
-    this.room(ctx, 14, 40, 5, new THREE.MeshStandardMaterial({ map: tileTexture('#c9b48a', '#b09870', 4) }), new THREE.MeshStandardMaterial({ map: iznikTexture() }), 0xd8c8a8);
-    const r = ctx.rng;
-    // tezgâhlar ve renkli lambalar
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
-      const z = -16 + i * 6;
-      this.box(ctx, 3, 1, 2, s * 5, 0, z, new THREE.MeshStandardMaterial({ map: woodTexture('#7a4a2a') }));
-      this.carpet(ctx, 2.6, 1.8, s * 5, z, r.int(0, 2));
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshStandardMaterial({ map: carpetTexture(r.int(0, 2)) }));
-      m.position.set(s * 6.95, 2.6, z); m.rotation.y = -s * Math.PI / 2; ctx.scene.add(m);
-      for (let k = 0; k < 3; k++) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: r.pick([0xff4040, 0x40a0ff, 0x40ff80, 0xffc040, 0xff40ff]) }));
-        lamp.position.set(s * 4 + k * 0.8 * s, 3.5 - k * 0.2, z); ctx.scene.add(lamp);
-      }
-      if (r.chance(0.7)) this.npc(ctx, 'shopkeeper', s * 5, z - 1.3 * 0 + s * 0, -s * Math.PI / 2, { name: 'Esnaf' }).pos.x = s * 6.3;
-    }
-    for (let i = 0; i < 4; i++) this.light(ctx, 0, 4.5, -15 + i * 10, 0xffd8a0, 12, 16);
-    for (let i = 0; i < 5; i++) this.npc(ctx, 'resident', r.float(-2, 2), r.float(-15, 15), r.float(0, 6));
-    ctx.interact.push({ x: 3.2, z: -4, r: 2, label: 'Altın & halı ticareti', action: () => g.ui.openShop('trade') });
-    ctx.interact.push({ x: -3.2, z: 2, r: 2, label: 'Lokanta: yiyecek', action: () => g.ui.openShop('food') });
-    ctx.interact.push({ x: 3.2, z: 8, r: 2, label: 'Kuyumcu: aksesuar', action: () => g.ui.openShop('clothes') });
-    return { x: 0, z: 18.4 };
-  },
+  bazaar(ctx) { return bazaarInterior(this, ctx); }, // [YP] landmark_interiors.js
 
   dealer(ctx) {
     const g = this.game;
@@ -775,21 +753,12 @@ const BUILDERS = {
     this.game.missions.populateRival(ctx, this);
   },
 
-  mosque(ctx) { buildMosqueInterior(this, ctx, 30, 30); return { x: 0, z: 13.4 }; },
-  mosque_small(ctx) { buildMosqueInterior(this, ctx, 14, 14); },
+  mosque(ctx) { mosqueInterior(this, ctx, 30, 30); return { x: 0, z: 13.4 }; }, // [YP] landmark_interiors.js
+  mosque_small(ctx) { mosqueInterior(this, ctx, 14, 14); },
+  castle_tower(ctx) { return castleTower(this, ctx); }, // [YP] Rumeli Hisarı kuleleri
 
-  tower(ctx) {
-    const g = this.game;
-    this.room(ctx, 9, 9, 4, new THREE.MeshStandardMaterial({ map: tileTexture('#8a7f6e', '#7a6f5e', 4) }), new THREE.MeshStandardMaterial({ map: (() => { const t = marbleTexture(); return t; })(), color: 0xc9bba0 }));
-    // spiral merdiven temsili
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      this.box(ctx, 1.4, 0.15, 0.6, Math.cos(a) * 2.5, i * 0.3, Math.sin(a) * 2.5 - 1, new THREE.MeshStandardMaterial({ color: 0x9a8f7a }), false, -a);
-    }
-    this.light(ctx, 0, 3.6, 0, 0xffd8a0, 9);
-    this.npc(ctx, 'shopkeeper', 3, -3, -0.6, { name: 'Görevli' });
-    ctx.interact.push({ x: 0, z: -1, r: 1.8, label: 'Asansör: Seyir terasına çık (₺50)', action: () => g.goGalataTop() });
-  },
+  tower(ctx) { galataInterior(this, ctx); }, // [YP] landmark_interiors.js
+
 
   // [hikâye] askeri kışla cephaneliği: silah rafları, sandıklar, nöbetçi askerler
   armory(ctx) {
@@ -830,36 +799,3 @@ function grandHall(I, ctx, name) {
   ctx.peaceful = true;
 }
 
-function buildMosqueInterior(I, ctx, w, d) {
-  const H = w > 20 ? 9 : 5;
-  I.room(ctx, w, d, H, new THREE.MeshStandardMaterial({ map: carpetTexture(0), roughness: 1 }), new THREE.MeshStandardMaterial({ map: iznikTexture() }), 0xe8e0d0);
-  ctx.scene.children.filter((c) => c.isMesh && c.geometry.type === 'PlaneGeometry' && c.rotation.x < 0).forEach((f) => { f.material.map = carpetTexture(0).clone(); f.material.map.wrapS = f.material.map.wrapT = THREE.RepeatWrapping; f.material.map.repeat.set(w / 2.5, d / 3.5); f.material.map.needsUpdate = true; });
-  // kubbe
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(w * 0.45, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: iznikTexture(), side: THREE.BackSide }));
-  dome.position.y = H - 0.01; ctx.scene.add(dome);
-  // kubbe pencereleri ışığı
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.2), new THREE.MeshBasicMaterial({ color: 0xfff4d0 }));
-    win.position.set(Math.cos(a) * w * 0.44, H + 0.8, Math.sin(a) * w * 0.44); win.lookAt(0, H + 0.8, 0); ctx.scene.add(win);
-  }
-  // mihrap ve minber
-  I.box(ctx, 2.4, 3.6, 0.4, 0, 0, -d / 2 + 0.25, new THREE.MeshStandardMaterial({ map: marbleTexture() }), false);
-  const nich = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x1d4e9e }));
-  nich.position.set(0, 1.4, -d / 2 + 0.36); ctx.scene.add(nich);
-  I.box(ctx, 1, 3, 3, w / 2 - 3, 0, -d / 2 + 2.5, new THREE.MeshStandardMaterial({ map: marbleTexture() }));
-  // avize halkası (kandiller)
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(w * 0.3, 0.05, 6, 48), new THREE.MeshStandardMaterial({ color: 0x3a2a1a }));
-  ring.rotation.x = Math.PI / 2; ring.position.y = 3; ctx.scene.add(ring);
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2;
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
-    c.position.set(Math.cos(a) * w * 0.3, 2.85, Math.sin(a) * w * 0.3); ctx.scene.add(c);
-  }
-  const l = new THREE.PointLight(0xffe8b0, 30, w * 1.2, 1.2); l.position.set(0, 4, 0); ctx.scene.add(l);
-  const r = ctx.rng;
-  for (let i = 0; i < (w > 20 ? 6 : 2); i++) I.npc(ctx, 'resident', r.float(-w / 3, w / 3), r.float(-d / 3, d / 4), Math.PI, { look: { ...randomLook(r, 'civilian'), gender: 'm', hat: 'none' } });
-  ctx.peaceful = true;
-  I.game.ui.notify('Burası ibadethane. Silahlar kılıfında.', 'info');
-  void GANGS;
-}

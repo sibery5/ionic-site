@@ -181,6 +181,8 @@ export function buildForest(city) {
   buildMountains(city);
 }
 
+// [YP] sırtlar: [haritadan uzaklık, yükseklik, yarı genişlik, z frekansı, faz]
+const RIDGES = [[140, 62, 85, 0.013, 0.4], [330, 98, 105, 0.009, 2.1], [560, 150, 150, 0.006, 4.0]];
 // Harita dışında dağ silüeti (x > 1000): düşük çokgen yükseklik alanı, çarpışmasız (oyuncu oraya gidemez)
 function buildMountains(city) {
   const nx = 70, nz = 110, X0 = 999, X1 = 1700, Z0 = 120, Z1 = 980;
@@ -191,7 +193,16 @@ function buildMountains(city) {
     const x = p.getX(i), z = p.getZ(i);
     const u = (x - X0) / (X1 - X0);
     const edge = Math.min(1, (x - X0) / 60) * Math.min(1, (z - Z0) / 80) * Math.min(1, Math.max(0, (Z1 - 120 - z) / 160));
-    let h = (Math.sin(z * 0.011) * 0.5 + 0.5) * 90 + (Math.sin(z * 0.031 + 1.3) * 0.5 + 0.5) * 40 + hsh(Math.round(x / 18), Math.round(z / 18)) * 18;
+    // [YP] katmanlı silüet: tek tümsek dizisi yerine arka arkaya üç sırt (her biri kendi tepe dizisiyle, gerideki daha yüksek);
+    // hava perspektifiyle arka sırtlar soluklaşır → derinlik. Sırtlar arası vadiler sırtların en büyüğüyle (yumuşak max) oluşur.
+    let h = 0;
+    for (const [dx, A, W, f, ph] of RIDGES) {
+      const crest = 0.55 + 0.25 * Math.sin(z * f + ph) + 0.2 * Math.sin(z * f * 2.7 + ph * 1.7) + (hsh(Math.round(z / 23) + ph, dx) - 0.5) * 0.25;
+      const across = Math.exp(-(((x - X0 - dx) / W) ** 2));
+      const r = A * crest * across;
+      h = Math.max(h, r) + Math.min(h, r) * 0.25; // yumuşak birleşim: sırt etekleri birbirine dolar
+    }
+    h += hsh(Math.round(x / 18), Math.round(z / 18)) * 8 + u * 25;
     h *= Math.min(1, u * 2.2 + 0.25) * edge;
     h = silhouetteHeight(x, z, h - 3) - 0.6 * Math.max(0, 1 - (x - X0) / 30);
     p.setY(i, Math.max(-6, h));
