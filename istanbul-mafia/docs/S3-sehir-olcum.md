@@ -83,7 +83,7 @@ Harita rastgele sayı dizisine dokunulmadı: bina sayısı 2 417, görev/villa/m
 | Yapı | Konum | Ayrıntı |
 |---|---|---|
 | E-5 viyadüğü | z = −450 aksı, x −977 → 52 (≈ 1 km) | 2 × 3 şerit (3 m), orta + kenar New Jersey bariyeri, tabliye y = 6 m, kiriş altı 4,8 m; gişe yok |
-| Bağlantı rampaları | batı x −977 → −868 (%5,5), doğu x −21 → 52 (en çok %10,2) | Doğu rampası Boğaz köprüsü yaklaşımına bağlanır; dayanak duvarları altındaki yolu kapatır |
+| Bağlantı rampaları | batı x −977 → −868 (%5,5), doğu x −21 → 52 (en çok %10,2) | 2 × 2 şerit, 16 m yol içinde (kaldırım ve bina kapıları açık); doğu rampası Boğaz köprüsü yaklaşımına bağlanır; dayanak duvarları viyadük altındaki yolu kapatır |
 | Araç üst geçitleri | viyadüğün altından geçen 12 ara sokak | Trafik ışığı direkleri viyadük altında kısaltıldı |
 | Ayaklar + aydınlatma | 33 m arayla orta refüjde, 45 m arayla çift kollu direk | Işık kaynağı 47 (viyadük 38 + tünel 7 + üst geçit 2) |
 | Yön levhaları | iki uçta portal | "E-5 ⟶ 15 Temmuz Şehitler Köprüsü · Üsküdar", "E-5 ⟵ Eyüpsultan · Edirne" |
@@ -97,3 +97,26 @@ otoyolda seyir ≈ 80 km/s, şerit ofsetleri 1,9 / 4,9 m. Katman ayrımı: araç
 Ertelenenler (gerekçe): yokuşlu araç sokakları ve gerçek bayır — şehir zemini düz tek düzlem (y = 0); eğimli sokak için zemin yükseklik alanı gerekir,
 bu da Ş0 akış işiyle birlikte zemin maskesinin hücrelere bölünmesine bağlı (ikinci tur). Dar Beyoğlu sokakları / geniş bulvarlar — yol genişliği
 blok boyutunu, o da tohumlu parsel dizisini değiştirir (bütün bina ve görev yerleri kayar); dönüşüm tablosuyla ikinci turda.
+
+Sokak eşyası (lamba, durak, pano, direk, ağaç) yapıların ayak izinde yerleşimden SONRA çıkarılır: tohumlu yerleşim dizisi değişmez,
+şehrin geri kalanındaki her eşya eski yerinde kalır (çarpışma testinin sürüş sondası eski hedefleri bulur).
+
+### Ölçüm: Ş1 öncesi / sonrası (sehir0-steps.js, aynı koşullar)
+
+| Ölçü | Önce | Sonra | Fark |
+|---|---|---|---|
+| Şehir üçgeni | 1 818 k | 1 827 k | +9 k (+%0,5); yapıların kendisi 12,3 k |
+| Şehir geometri belleği | 118,4 MB | 120,4 MB | +2,0 MB |
+| Fizik kutusu | 29 846 | 30 035 | +189 (yapılar +683, çıkarılan eşya −≈490) |
+| JS yığını | 307 MB | 307 MB | 0 |
+| Sahne ağı / GL geometri | 1 939 / 1 057 | 1 956 / 1 059 | +17 / +2 (levha atlası 1 doku, 1 malzeme) |
+| Beyoğlu görünümü çizim çağrısı | 419 | 411 | −8 |
+| Bina aşaması süresi | 2 006 ms | 1 696 ms | ölçüm gürültüsü (yapılar ≈ 20 ms) |
+
+Bellek sınırı (BEYIN V2) için: artış +%0,5 üçgen, +2 MB; villa testinin bellek sınırını belirgin öne çekmesi beklenmez (villa testi bu turda koşulmadı).
+
+### Testler
+- `sehir1-steps.js` 7/7: araç batı rampasından tabliyeye (y = 6,0 m) çıkar, tabliyede x −800…−100 boyunca y ≥ 6, doğu rampasından y = 0'a iner;
+  viyadük altında zemin aracı y = 0'da kalır, dayanak duvarı geçilmez; iki tünel uçtan uca hasarsız; YZ aracı 41,6 sn tabliyede, 76 km/s, doğu rampasından iner;
+  yaya üst geçit merdiveni 5,4 m'ye çıkılır, karşı merdivene geçilir; tabliye/rampa altında sokak eşyası 0.
+- story 18/18, story2 39/39, smoke, bridge (Boğaz + Galata; Galata geçişi Eminönü üst geçidinin altından hasarsız) geçti.
