@@ -203,7 +203,7 @@ export function buildCityPlan(city) {
   if (SB) plates.push(plate(2, 12, 1.4, SB.door.nz > 0 ? 0 : Math.PI, (SB.x0 + SB.x1) / 2, SB.h + 1.2, SB.door.nz > 0 ? SB.z1 + 0.05 : SB.z0 - 0.05));
   // ================= ağlar =================
   if (gb.parts.length) { const g = gb.build(); const m = new THREE.Mesh(g, city.propsMat2); m.castShadow = city.quality !== 'low'; m.receiveShadow = true; city.group.add(m); stats.tris = g.attributes.position.count / 3; }
-  if (plates.length) { const sg = mergeGeometries(plates, false); sg.computeBoundingSphere(); city.group.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.6, emissive: 0xffffff, emissiveMap: atlas(), emissiveIntensity: 0.25, side: THREE.DoubleSide }))); }
+  if (plates.length) { const sg = mergeGeometries(plates, false); sg.computeBoundingSphere(); city.group.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.6, emissive: 0xffffff, emissiveMap: atlas(), emissiveIntensity: 0.25 }))); } // tek yüz: tabelanın arkası içeriden ters okunmasın
   city.cityPlan = stats;
   return stats;
 }
