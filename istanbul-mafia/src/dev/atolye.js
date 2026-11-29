@@ -316,13 +316,14 @@ export function pozOlc(id) {
 // [T] Simge yapılar: yapi:<tip> bugünkü harita bloğunda kurulur, stüdyoda merkeze alınır.
 // yapi:<tip>-cekirdek → çevre (evler, bahçe) gizli, yalnız ana yapı. Üçgen: bilgi() çıktısı.
 import { CityMap } from '../world/map.js';
+import { plotOf } from '../world/landmarks/plots.js';
 import { buildLandmark, landmarkTrees, landmarkDoors } from '../world/landmarks.js';
 let _cmap = null;
 const nullCols = { boxes: [], add() {}, addCircle() {} };
 function yapi(type, cekirdek) {
   return () => {
     _cmap = _cmap || new CityMap(1453);
-    const b = _cmap.landmarkBlocks.find((q) => q.landmark === type) || { cx: 0, cz: 0, x0: -40, x1: 40, z0: -40, z1: 40 };
+    const b = _cmap.landmarkBlocks.find((q) => q.landmark === type) || (() => { const p = plotOf(type); return { cx: p.x, cz: p.z, x0: p.x - p.boyut[0] / 2, x1: p.x + p.boyut[0] / 2, z0: p.z - p.boyut[1] / 2, z1: p.z + p.boyut[1] / 2 }; })();
     const g = buildLandmark(type, b, nullCols); landmarkTrees.length = 0; landmarkDoors.length = 0;
     if (cekirdek) g.children.filter((m) => m.userData.flag || m.userData.cevre).forEach((m) => { m.visible = false; });
     const w = new THREE.Group(); g.position.set(-b.cx, 0, -b.cz); w.add(g); return w;

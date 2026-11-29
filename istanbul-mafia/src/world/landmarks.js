@@ -9,6 +9,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { flagTexture, brickPBR } from '../core/textures.js';
 import { pbrMaterial, nightGlowMaterial } from './shaders.js';
 import { buildGalata } from './landmarks/galata.js';
+import { buildKizKulesi } from './landmarks/kizkulesi.js';
+import { buildAyasofya } from './landmarks/ayasofya.js';
 export { GALATA } from './landmarks/galata.js';
 import { M, SM, MM, LEAD, WIN, GOLD, mergeByMaterial, add, archGeo, place, windowRow, ribDome, drum, semiDome, minaret } from './landmarks/common.js';
 
@@ -47,7 +49,7 @@ export function smallMosqueTop(b, wallHex = '#e8e4dc') {
 
 function mosque(g, cols, cx, cz, S, opt) {
   const wall = opt.wall;
-  const H = S * 0.3;
+  const H = opt.H || S * 0.3;
   // kaide ve ana gövde
   add(g, new THREE.BoxGeometry(S + 3, 0.7, S + 3), wall, cx, 0.35, cz);
   add(g, new THREE.BoxGeometry(S, H, S), wall, cx, H / 2, cz);
@@ -140,6 +142,23 @@ function mosque(g, cols, cx, cz, S, opt) {
     for (const [mx, mz] of opt.minarets) ex.push({ x0: cx + mx * S - 5, x1: cx + mx * S + 5, z0: cz + mz * S - 5, z1: cz + mz * S + 5 });
     mosqueGarden(g, cols, opt.block, ex, opt.wall);
   }
+}
+
+// [T] Yerel çerçeve: fn(lg, lc, lb) yerel (0,0) merkezli kurar; sonra rot kadar döndürülüp blok merkezine taşınır.
+// Çarpışma kutuları (eksen hizalı) ve ağaç/kapı istekleri de dönüştürülür. rot yalnız 0, ±π/2, π.
+function inFrame(g, cols, b, rot, fn) {
+  const c = Math.round(Math.cos(rot)), s = Math.round(Math.sin(rot)), cx = b.cx, cz = b.cz;
+  const tr = (x, z) => [cx + x * c + z * s, cz - x * s + z * c];
+  const hw = (b.x1 - b.x0) / 2, hd = (b.z1 - b.z0) / 2, sw = s !== 0;
+  const lb = { x0: -(sw ? hd : hw), x1: sw ? hd : hw, z0: -(sw ? hw : hd), z1: sw ? hw : hd, cx: 0, cz: 0 };
+  const lc = { add: (x0, z0, x1, z1, y0, y1, tag) => { const [ax, az] = tr(x0, z0), [bx, bz] = tr(x1, z1); cols.add(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, y1, tag); }, addCircle: (x, z, r, y0, y1, tag) => { const [px, pz] = tr(x, z); cols.addCircle(px, pz, r, y0, y1, tag); }, boxes: cols.boxes };
+  const nt = landmarkTrees.length, nd = landmarkDoors.length;
+  const sub = new THREE.Group();
+  fn(sub, lc, lb);
+  sub.rotation.y = rot; sub.position.set(cx, 0, cz); sub.updateMatrixWorld(true);
+  for (const o of [...sub.children]) { o.applyMatrix4(sub.matrixWorld); g.add(o); }
+  for (let i = nt; i < landmarkTrees.length; i++) { const t = landmarkTrees[i]; [t[1], t[2]] = tr(t[1], t[2]); }
+  for (let i = nd; i < landmarkDoors.length; i++) { const d = landmarkDoors[i]; [d.x, d.z] = tr(d.x, d.z); }
 }
 
 // Ağaç istekleri: simge yapılar bitki örtüsünden önce kurulur → city.buildParks bunları diker
@@ -251,6 +270,7 @@ export function buildLandmark(type, b, cols) {
       g.userData.tris = triCount(g);
       return g;
     }
+    case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
     case 'taksim': {
       add(g, new THREE.BoxGeometry(W, 0.12, D), SM('taksimFloor', '#b0a796', 0.05), cx, 0.06, cz, false);
       // Cumhuriyet Anıtı (soyut)
@@ -269,12 +289,20 @@ export function buildLandmark(type, b, cols) {
       cols.add(cx - akmW / 2, b.z0 + 1, cx + akmW / 2, b.z0 + 13, 0, 14, 'akm');
       break;
     }
-    case 'bluemosque':
-      mosque(g, cols, cx, cz - D * 0.12, S * 0.62, {
-        wall: SM('bmWall', '#ddd6c8', 0.4), drumN: 28,
-        minarets: [[0.62, 0.62, 3], [-0.62, 0.62, 3], [0.62, -0.62, 3], [-0.62, -0.62, 3], [0.62, 1.55, 2], [-0.62, 1.55, 2]], courtyard: 1, doorSide: -1, name: 'Sultanahmet Camii', minaretH: 64, block: b,
+    case 'bluemosque': {
+      // [T] Sultanahmet Camii: avlu batıda (At Meydanı), ana yapı doğuda. Yerel çerçevede avlu +z'de kurulur, -π/2 döndürülür.
+      // Ölçek k = blok derinliği / gerçek (64 m): kubbe çapı 23,5·k, kubbe tepesi ≈ 43·k, minare 64·k (docs/simgeler.md).
+      const k = Math.min(0.8, (D - 17) / 64), S2 = 64 * k;
+      inFrame(g, cols, b, -Math.PI / 2, (lg, lc, lb) => {
+        const mz = -(lb.z1 - lb.z0) / 2 + S2 / 2 + 3; // ana yapı merkezi (yerel z), avlu +z yönünde
+        const cEnd = mz + S2 * 0.86 + S2 * 0.33; // avlu dış kenarı
+        mosque(lg, lc, 0, mz, S2, {
+          wall: SM('bmWall', '#ddd6c8', 0.45), drumN: 28, domeR: 11.75 * k, H: 19.5 * k / 0.75, courtyard: 1, doorSide: 1, name: 'Sultanahmet Camii', minaretH: 64 * k, minaretR: 1.0, block: lb,
+          minarets: [[0.54, 0.54, 3], [-0.54, 0.54, 3], [0.54, -0.54, 3], [-0.54, -0.54, 3], [0.45, (cEnd - mz) / S2 - 0.02, 2], [-0.45, (cEnd - mz) / S2 - 0.02, 2]],
+        });
       });
       break;
+    }
     case 'suleymaniye':
       mosque(g, cols, cx, cz, S * 0.66, {
         wall: SM('sWall', '#e2dacb', 0.4), semi: [[0, 1], [0, -1]], drumN: 32,
@@ -287,21 +315,7 @@ export function buildLandmark(type, b, cols) {
         minarets: [[0.6, -0.6, 1], [-0.6, -0.6, 1]], doorSide: -1, semi: [[0, 1]], name: 'Mihrimah Sultan Camii', minaretH: 40, block: b,
       });
       break;
-    case 'ayasofya': {
-      const pink = SM('aya', '#c99a7c', 0.42);
-      const SS = S * 0.64;
-      mosque(g, cols, cx, cz, SS, {
-        wall: pink, shallow: true, domeR: SS * 0.3, drumN: 40, ribs: 40, semi: [[1, 0], [-1, 0]], doorSide: 1, name: 'Ayasofya', minaretH: 52, minaretR: 1.25,
-        minarets: [[0.6, 0.6, 1], [-0.6, 0.6, 1], [0.6, -0.6, 2], [-0.6, -0.6, 1]], minaretMat: SM('ayaMin', '#e6dccc', 0.4),
-      });
-      // devasa payandalar (kuzey-güney cephelerde) ve kırmızı tuğla minare kaidesi
-      for (const sx of [-1, 1]) for (const sz of [-0.3, 0.3]) {
-        add(g, new THREE.BoxGeometry(4, 18, 7), pink, cx + sx * SS * 0.33, 9, cz + sz * SS * 1.08);
-        add(g, new THREE.BoxGeometry(4.4, 1.2, 7.6), pink, cx + sx * SS * 0.33, 18.4, cz + sz * SS * 1.08);
-      }
-      add(g, new THREE.BoxGeometry(4.2, 9, 4.2), pbrMaterial(brickPBR(), { color: 0xb8705a, scale: 0.6 }), cx + 0.6 * SS, 4.5, cz - 0.6 * SS);
-      break;
-    }
+    case 'ayasofya': buildAyasofya(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/ayasofya.js (+ Yerebatan köşkü)
     case 'bazaar': {
       // Kapalıçarşı: kubbeli uzun çarşı
       const bw = W * 0.9, bd = D * 0.75;

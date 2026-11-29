@@ -18,6 +18,7 @@ import { buildVegetation, PARK_PROP_DEFS, PARK_PROP_OPTS } from './vegetation.js
 import { buildPoliceStations, POLICE_PROP_DEFS, POLICE_PROP_OPTS } from './police_station.js';
 import { buildMilitary, paintMilitary, MILITARY_PROP_DEFS, MILITARY_PROP_OPTS } from './military.js';
 import { buildLandmark, landmarkTrees } from './landmarks.js';
+import { buildKizKulesi } from './landmarks/kizkulesi.js'; // [T]
 import { buildBridges, buildMaidensTower, hookLedMeshes } from './bridges.js';
 import { buildPlayerVilla } from './villa.js'; // [villa]
 import { buildAirport, buildMarina, buildVillas, paintAirport, paintVillas, ZONE_PROP_DEFS, ZONE_PROP_OPTS } from './zones.js';
@@ -490,6 +491,6 @@ export function buildBridgesAndIsland(group, cols, uniforms, city = currentCity)
   const q = city ? city.quality : 'medium';
   const bo = buildBridges(group, cols, city, q);
   if (city) city.bridgeBarriers = bo.barriers;
-  buildMaidensTower(group, cols, q);
+  buildKizKulesi(group, cols); // [T] landmarks/kizkulesi.js (eski: buildMaidensTower)
   hookLedMeshes(group);
 }
