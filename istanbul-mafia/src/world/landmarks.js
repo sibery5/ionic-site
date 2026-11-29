@@ -14,6 +14,9 @@ import { buildAyasofya } from './landmarks/ayasofya.js';
 import { buildTopkapi } from './landmarks/topkapi.js';
 import { buildKapalicarsi } from './landmarks/kapalicarsi.js';
 import { buildOrtakoy } from './landmarks/ortakoy.js';
+import { buildTaksim } from './landmarks/taksim.js';
+import { buildBalat } from './landmarks/balat.js';
+import { buildPierreLoti } from './landmarks/pierreloti.js';
 import { buildRumeliHisari } from './landmarks/rumelihisari.js';
 export { GALATA } from './landmarks/galata.js';
 import { M, SM, MM, LEAD, WIN, GOLD, mergeByMaterial, add, archGeo, place, windowRow, ribDome, drum, semiDome, minaret } from './landmarks/common.js';
@@ -297,24 +300,9 @@ export function buildLandmark(type, b, cols) {
     case 'topkapi': buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/topkapi.js
     case 'ortakoy': buildOrtakoy(g, cols, b, landmarkDoors); break; // [T]
     case 'rumelihisari': buildRumeliHisari(g, cols, b, landmarkDoors); break; // [T]
-    case 'taksim': {
-      add(g, new THREE.BoxGeometry(W, 0.12, D), SM('taksimFloor', '#b0a796', 0.05), cx, 0.06, cz, false);
-      // Cumhuriyet Anıtı (soyut)
-      add(g, new THREE.BoxGeometry(8, 1.2, 8), stone, cx, 0.6, cz);
-      add(g, new THREE.BoxGeometry(5, 9, 5), white, cx, 5.7, cz);
-      add(g, new THREE.BoxGeometry(6, 1, 6), stone, cx, 10.7, cz);
-      cols.add(cx - 4, cz - 4, cx + 4, cz + 4, 0, 11, 'monument');
-      add(g, new THREE.CylinderGeometry(0.15, 0.2, 24, 8), M('pole', { color: 0xdddddd, metalness: 0.7 }), cx + 18, 12, cz - 12);
-      const flag = add(g, new THREE.PlaneGeometry(9, 6), M('flag', { map: flagTexture(), side: THREE.DoubleSide }), cx + 22.6, 20.5, cz - 12, false);
-      flag.userData.flag = true;
-      g.userData.flag = flag;
-      cols.add(cx + 17.8, cz - 12.2, cx + 18.2, cz - 11.8, 0, 24, 'pole');
-      const akmW = W * 0.8;
-      add(g, new THREE.BoxGeometry(akmW, 14, 12), M('akm', { color: 0x2b2b2b, roughness: 0.4, metalness: 0.4 }), cx, 7, b.z0 + 7);
-      add(g, new THREE.BoxGeometry(akmW * 0.98, 10, 0.2), nightGlowMaterial(0x223344, 0xffd8a0, 0.9), cx, 7, b.z0 + 13.1, false);
-      cols.add(cx - akmW / 2, b.z0 + 1, cx + akmW / 2, b.z0 + 13, 0, 14, 'akm');
-      break;
-    }
+    case 'balat': buildBalat(g, cols, b, landmarkDoors); break; // [T]
+    case 'pierreloti': buildPierreLoti(g, cols, b, landmarkDoors, landmarkTrees); break; // [T]
+    case 'taksim': buildTaksim(g, cols, b, landmarkDoors, landmarkTrees, mosque); break; // [T] landmarks/taksim.js
     case 'bluemosque': {
       // [T] Sultanahmet Camii: avlu batıda (At Meydanı), ana yapı doğuda. Yerel çerçevede avlu +z'de kurulur, -π/2 döndürülür.
       // Ölçek k = blok derinliği / gerçek (64 m): kubbe çapı 23,5·k, kubbe tepesi ≈ 43·k, minare 64·k (docs/simgeler.md).

@@ -416,7 +416,7 @@ export class City {
 
   buildParks() {
     buildVegetation(this);
-    for (const [k, x, z, s] of landmarkTrees) this.addTree(k, x, z, s, 0.02); // cami bahçeleri
+    for (const [k, x, z, s, y] of landmarkTrees) this.addTree(k, x, z, s, y ?? 0.02); // cami bahçeleri ([T] y: tepe yamacı)
     landmarkTrees.length = 0;
     buildPoliceStations(this);
     buildMilitary(this);

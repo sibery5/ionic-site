@@ -36,7 +36,7 @@ export function buildRumeliHisari(g, cols, b, landmarkDoors) {
   add(g, new THREE.BoxGeometry(t + 0.4, h - 5.5, gw), stB, x1 - o, 5.5 + (h - 5.5) / 2, cz); // kapı lentosu
   cols.add(x1 - o - t / 2, cz - gw / 2, x1 - o + t / 2, cz + gw / 2, 5.5, h + 1, 'rumelihisari');
   place(g, new THREE.TorusGeometry(gw / 2, 0.35, 6, 14, Math.PI), stB, x1 - o + t / 2 + 0.05, 5.5 - gw / 2 + 0.3, cz, 0, true);
-  landmarkDoors.push({ x: x1 + 1, z: cz, type: 'fortress', name: 'Rumeli Hisarı' });
+  void landmarkDoors; // iç mekân kurucusu yok (interiors.js bilinmeyen tipi apartmana çevirir): kapı kaydı yapılmaz
   // ---- üç büyük kule ----
   bigTower(g, cols, st, x0 + 13, cz + 2, 10, 28, 24, true); // Saruca Paşa
   bigTower(g, cols, st, x1 - 11, z0 + 10, 8.5, 22, 12, true); // Halil Paşa (on iki köşe)

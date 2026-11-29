@@ -93,5 +93,5 @@ function buildYerebatan(g, cols, landmarkDoors) {
   const sign = add(g, new THREE.PlaneGeometry(4.2, 0.8), M('yerebSign', { map: signTexture('YEREBATAN SARNICI', '#2a3a4a', '#f2e6c4', 512, 96) }), x + w / 2 + 0.1, 3.9, z, false);
   sign.rotation.y = Math.PI / 2;
   cols.add(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, h + 3, 'yerebatan');
-  landmarkDoors.push({ x: x + w / 2 + 1.4, z, type: 'cistern', name: 'Yerebatan Sarnıcı' });
+  void landmarkDoors; // iç mekân kurucusu yok (interiors.js bilinmeyen tipi apartmana çevirir): kapı kaydı yapılmaz
 }
