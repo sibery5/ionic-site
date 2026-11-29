@@ -15,6 +15,7 @@ import { driveVehicleAI, maybePark, maybeUnpark } from '../world/traffic_ai.js';
 import { Debris } from '../world/debris.js';
 import { bridgeHeightAt, bridgeSlopeAt, bridgeJointCrossed } from '../world/bridge_profile.js';
 import { terrainHeight } from '../world/terrain.js';
+import { districtDensity } from '../world/map.js'; // [şehir] Ş5
 import { BIKE_BUILDERS } from './two_wheelers.js';
 import { seatDriver, hideSeatRider } from './character.js';
 import { MIL_BUILDERS } from './military_vehicles.js';
@@ -2792,7 +2793,7 @@ export class VehicleManager {
     // Orta: 42 seyir + 36 park (A2; önce 30 + 18, daha önce 20 + 10). Park araçları duruyorken ucuz güncellenir (aşağıda), yük düşük kalır.
     const dens = g.density ? g.density('traffic') : 1;
     // [A2] sahibin isteği: orta ayarda seyir 30 -> 42 (+%40), park 18 -> 36 (x2)
-    const maxTraffic = Math.round(42 * dens * this.densityFactor());
+    const maxTraffic = Math.round(42 * dens * this.densityFactor() * districtDensity(px, pz, 'traffic')); // [şehir] Ş5 semt yoğunluğu
     const maxParked = Math.round(36 * Math.max(0.5, dens));
     this.maxParked = maxParked;
     if (this.spawnT <= 0 && !p.inInterior) {

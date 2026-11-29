@@ -7,7 +7,7 @@ import { outfit, equipKit } from '../game/body.js';
 import { Actor } from './actor.js';
 import { randomLook } from './character.js';
 import { RNG, angleDiff, clamp, dampAngle, rng } from '../core/util.js';
-import { districtAt, isLand, WATER_Y } from '../world/map.js';
+import { districtAt, isLand, WATER_Y, districtDensity } from '../world/map.js';
 import { GANGS, rankOf } from '../game/economy.js';
 import { WEAPONS } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
@@ -1792,7 +1792,7 @@ export class NPCManager {
     this.lawCrim = crim; // [kanun] polisin müdahale edeceği çeteci sayısı
     if (!p.inInterior) {
       this.spawnT -= dt;
-      const maxPed = g.settings.quality === 'low' ? 22 : g.settings.quality === 'medium' ? 32 : 42;
+      const maxPed = Math.round((g.settings.quality === 'low' ? 22 : g.settings.quality === 'medium' ? 32 : 42) * districtDensity(p.pos.x, p.pos.z, 'ped')); // [şehir] Ş5 semt yoğunluğu
       const nightK = g.env.nightFactor > 0.6 ? 0.6 : 1;
       if (this.spawnT <= 0 && civCount < maxPed * nightK) { this.spawnT = 0.25; this.spawnCivilian(p.pos.x, p.pos.z); }
     }

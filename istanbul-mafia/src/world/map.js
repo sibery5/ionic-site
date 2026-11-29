@@ -133,6 +133,14 @@ export function isLand(x, z) {
   if (dx * dx + dz * dz < ISLAND.r * ISLAND.r) return true;
   return !isWater(x, z);
 }
+// [şehir] Ş5: semt yoğunluğu — yaya ve trafik üst sınırı çarpanı (oyuncunun bulunduğu yere göre). Tarihî yarımada, Beyoğlu,
+// Kadıköy çarşısı kalabalık; Üsküdar sakin; Eyüp seyrek; havalimanı/askerî üs/orman neredeyse boş.
+const DENSITY = { beyoglu: [1.35, 1.1], fatih: [1.3, 1.0], besiktas: [1.2, 1.15], kadikoy: [1.25, 1.1], uskudar: [0.9, 0.95], eyup: [0.7, 0.8] };
+export function districtDensity(x, z, kind = 'ped') {
+  for (const zn of [AIRPORT, MILITARY_BASE, FOREST]) if (x > zn.x0 - 30 && x < zn.x1 + 30 && z > zn.z0 - 30 && z < zn.z1 + 30) return 0.4;
+  const d = DENSITY[districtAt(x, z).id] || [1, 1];
+  return kind === 'ped' ? d[0] : d[1];
+}
 export function districtAt(x, z) {
   for (const d of DISTRICTS) if (x >= d.x0 && x < d.x1 && z >= d.z0 && z < d.z1) return d;
   if (x > 300) return DISTRICTS[4];
