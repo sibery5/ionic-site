@@ -136,6 +136,18 @@ function mosque(g, cols, cx, cz, S, opt) {
   // minareler
   const mh = opt.minaretH || S * 0.95;
   for (const [mx, mz, ns] of opt.minarets) minaret(g, cols, cx + mx * S, cz + mz * S, ns === 2 ? mh * 0.86 : mh, opt.minaretMat || wall, opt.minaretR || 1.1, ns || 3);
+  // [T] uzak siluet (LOD): gövde, kubbe, yarım kubbe yerine basık küre, minare gövde + külah, avlu duvarları
+  const far = (geo, mat, x, y, z) => { const m = add(g, geo, mat, x, y, z, true); m.userData.far = true; return m; };
+  far(new THREE.BoxGeometry(S, H, S), wall, cx, H / 2, cz);
+  far(new THREE.CylinderGeometry(R * 1.05, R * 1.05, dh, 12), wall, cx, H + dh / 2, cz);
+  far(new THREE.SphereGeometry(R, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, opt.shallow ? 0.55 : 1, 1), LEAD(), cx, H + dh + 0.5, cz);
+  for (const [dx, dz] of opt.semi || [[1, 0], [-1, 0], [0, 1], [0, -1]]) far(new THREE.SphereGeometry(R * 0.92, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), LEAD(), cx + dx * R * 0.98, H, cz + dz * R * 0.98);
+  for (const [mx, mz, ns] of opt.minarets) {
+    const h2 = ns === 2 ? mh * 0.86 : mh, r2 = opt.minaretR || 1.1, x = cx + mx * S, z = cz + mz * S;
+    far(new THREE.CylinderGeometry(r2 * 0.9, r2 * 1.1, h2, 6), opt.minaretMat || wall, x, h2 / 2, z);
+    far(new THREE.ConeGeometry(r2 * 0.95, h2 * 0.2, 6), LEAD(), x, h2 * 1.1, z);
+  }
+  if (opt.courtyard) { const c2 = cz + opt.courtyard * (S * 0.86), cw = S * 0.9, cd = S * 0.66; far(new THREE.BoxGeometry(cw, 6, cd), wall, cx, 3, c2); }
   // taç kapı (pişmaniye kemerli portal)
   const ds = opt.doorSide || 1;
   const doorZ = cz + ds * (S / 2 + 0.1);
@@ -377,6 +389,20 @@ export function buildLandmark(type, b, cols) {
       return null;
   }
   mergeByMaterial(g);
-  g.userData.tris = triCount(g); g.userData.landmark = type;
+  const farM = g.children.filter((o) => o.userData.far);
+  if (farM.length && LOD_TYPES.has(type)) {
+    // [T] uzak siluet: yakın grup + basit grup, blok merkezinde THREE.LOD (LOD_FAR m'den ötesi siluet)
+    const near = new THREE.Group(), farG = new THREE.Group(), lod = new THREE.LOD();
+    for (const o of [...g.children]) { if (o.userData.far) { o.userData.far = false; farG.add(o); } else near.add(o); }
+    mergeByMaterial(farG);
+    near.position.set(-b.cx, 0, -b.cz); farG.position.set(-b.cx, 0, -b.cz);
+    const nw = new THREE.Group(), fw = new THREE.Group(); nw.add(near); fw.add(farG);
+    lod.addLevel(nw, 0); lod.addLevel(fw, LOD_FAR); lod.position.set(b.cx, 0, b.cz);
+    g.add(lod);
+    g.userData.trisNear = triCount(near); g.userData.trisFar = triCount(farG);
+  } else for (const o of farM) g.remove(o);
+  g.userData.tris = g.userData.trisNear || triCount(g); g.userData.landmark = type;
   return g;
 }
+const LOD_TYPES = new Set(['bluemosque', 'suleymaniye', 'mihrimah']);
+export const LOD_FAR = 380;

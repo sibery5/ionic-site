@@ -325,8 +325,10 @@ function yapi(type, cekirdek) {
     _cmap = _cmap || new CityMap(1453);
     const b = _cmap.landmarkBlocks.find((q) => q.landmark === type) || (() => { const p = plotOf(type); return { cx: p.x, cz: p.z, x0: p.x - p.boyut[0] / 2, x1: p.x + p.boyut[0] / 2, z0: p.z - p.boyut[1] / 2, z1: p.z + p.boyut[1] / 2 }; })();
     const g = buildLandmark(type, b, nullCols); landmarkTrees.length = 0; landmarkDoors.length = 0;
-    if (cekirdek) g.children.filter((m) => m.userData.flag || m.userData.cevre).forEach((m) => { m.visible = false; });
+    if (cekirdek === 'uzak') g.traverse((o) => { if (o.isLOD) { o.autoUpdate = false; o.levels[0].object.visible = false; o.levels[1].object.visible = true; } });
+    else if (cekirdek) g.children.filter((m) => m.userData.flag || m.userData.cevre).forEach((m) => { m.visible = false; });
     const w = new THREE.Group(); g.position.set(-b.cx, 0, -b.cz); w.add(g); return w;
   };
 }
 for (const t of ['galata', 'ayasofya', 'bluemosque', 'topkapi', 'bazaar', 'suleymaniye', 'dolmabahce', 'kizkulesi', 'ortakoy', 'rumelihisari', 'taksim', 'balat', 'pierreloti']) { CAT['yapi:' + t] = yapi(t, false); CAT['yapi:' + t + '-cekirdek'] = yapi(t, true); }
+for (const t of ['bluemosque', 'suleymaniye']) CAT['yapi:' + t + '-uzak'] = yapi(t, 'uzak');
