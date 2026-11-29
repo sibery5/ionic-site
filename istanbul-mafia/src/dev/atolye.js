@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { CARS } from '../game/economy.js';
-import { buildCarModel, Vehicle, getTemplate } from '../entities/vehicles.js';
+import { buildCarModel, Vehicle, getTemplate, STEER_RATIO } from '../entities/vehicles.js';
 import { buildAircraftModel, AIR_TYPES } from '../entities/aircraft.js';
 import { buildBoatModel, BOAT_TYPES } from '../entities/boats.js';
 import { buildWeaponModel, WEAPON_ORDER, WEAPONS } from '../game/weapons.js';
-import { CharacterModel, defaultLook, randomLook } from '../entities/character.js';
+import { CharacterModel, defaultLook, randomLook, seatDriver } from '../entities/character.js';
 import { REIS_LOOK, KENAN_LOOK, LEYLA_LOOK, ALI_LOOK } from '../game/story_data.js';
 import { RNG } from '../core/util.js';
 
@@ -119,6 +119,36 @@ const acik = (cs) => cs.find((c) => { const k = new THREE.Color(c); return k.r +
 for (const t of Object.keys(CARS)) CAT['araba:' + t] = () => buildCarModel(t, acik(CARS[t].colors));
 // [araç] uzak düzey (70 m ötesi) denetimi
 for (const t of ['sedan', 'suv', 'gt', 'hatch']) CAT['uzak:' + t] = () => { const m = buildCarModel(t, acik(CARS[t].colors)); const L = m.userData.lod; L.near.visible = false; L.far.visible = true; L.wheels.forEach((w) => { w.visible = false; }); return m; };
+// [AR] sürücü pozu: surucu:<tür>[-sol|-sag] (direksiyon tam kilit). Kameralar: ys (sürücü yanı), ic (yolcu koltuğundan), on (ön camdan)
+// kapi:<tür>: sürücü kapısı açık; görünüşler q/s/b + kp (kapı boşluğuna yakın) + ic (araç içi)
+const carCams = (g, T) => {
+  const d = T.driver || [0.4, 0.6, 0], w = T.wheel || [d[0], d[1] + 0.5, d[2] + 0.4], hy = d[1] + 0.62;
+  const cy = (g.userData.chassis && g.userData.chassis.position.y) || 0;
+  g.userData.cams = {
+    ys: { pos: [d[0] + 1.6, hy + 0.35, d[2] + 0.5], look: [d[0], d[1] + 0.35, d[2] + 0.25], fov: 34 },
+    ic: { pos: [-d[0] - 0.05, hy + 0.08 + cy, d[2] - 0.15], look: [d[0], w[1] - 0.05, w[2] + 0.1], fov: 62 },
+    on: { pos: [d[0] * 0.5, w[1] + 0.32, w[2] + 0.85], look: [d[0], d[1] + 0.3, d[2]], fov: 50 },
+    kp: { pos: [d[0] + 1.9, hy + 0.15, d[2] + 0.9], look: [0, d[1] + 0.15, d[2] - 0.1], fov: 46 },
+  };
+};
+const surucu = (type, steer) => () => {
+  const mr = Math.random, r = new RNG(11); Math.random = () => r.next();
+  try {
+    const g = buildCarModel(type, acik(CARS[type].colors)), ud = g.userData, T = ud.template;
+    const P = T.riderPose ? { ...T.riderPose } : null;
+    const v = { mesh: g, pos: g.position, heading: 0, steerAng: steer, lean: 0, fs: 0, riderPose: P, type };
+    if (ud.steerWheel) ud.steerWheel.rotation.z = -Math.max(-1.9, Math.min(1.9, steer * STEER_RATIO));
+    if (T.animate) T.animate(v, 1 / 60);
+    for (let i = 0; i < 90; i++) seatDriver(v, 1 / 60, null, true);
+    if (ud.seatRider) { ud.seatRider.forceLod = 0; ud.seatRider.setLod(0); seatDriver(v, 1 / 60, null, true); }
+    if (T.riderPose) { const sp = T.riderPose.seat; g.userData.cams = { ys: { pos: [2.0, sp[1] + 0.5, sp[2] + 0.4], look: [0, sp[1] + 0.25, sp[2] + 0.3], fov: 34 }, on: { pos: [0.3, sp[1] + 0.9, sp[2] + 2.2], look: [0, sp[1] + 0.25, sp[2] + 0.3], fov: 40 } }; }
+    else carCams(g, T);
+    return g;
+  } finally { Math.random = mr; }
+};
+for (const t of ['sedan', 'suv', 'bus', 'motor', 'gt', 'hatch']) { CAT['surucu:' + t] = surucu(t, 0); CAT['surucu:' + t + '-sol'] = surucu(t, 0.6); CAT['surucu:' + t + '-sag'] = surucu(t, -0.6); }
+const kapi = (type) => () => { const g = doorOpen(type)(); carCams(g, getTemplate(type)); return g; };
+for (const t of ['sedan', 'hatch', 'suv', 'gt', 'police', 'taxi']) if (CARS[t]) CAT['kapi:' + t] = kapi(t);
 for (const t of Object.keys(AIR_TYPES)) CAT['hava:' + t] = () => buildAircraftModel(t);
 for (const t of Object.keys(BOAT_TYPES)) CAT['tekne:' + t] = () => buildBoatModel(t);
 for (const w of WEAPON_ORDER) if (w !== 'fists') CAT['silah:' + w] = () => buildWeaponModel(w);
@@ -166,6 +196,7 @@ function place(id) {
   const fit = () => { box.makeEmpty(); obj.traverse((o) => { if (o.isMesh && o.visible) box.expandByObject(o, false); }); };
   fit();
   obj.position.y -= box.min.y; obj.updateMatrixWorld(true); fit(); // zemine oturt
+  place.last = obj;
   return { obj, box };
 }
 
@@ -178,7 +209,7 @@ export function bilgi(id) {
     const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
   });
   const s = box.getSize(V(0, 0, 0));
-  return { id, ucgen: Math.round(tris), ag: meshes, malzeme: mats.size, boyut: [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2)], ...(window.__curl ? { kivrim: window.__curl.map((x) => +x.toFixed(2)) } : {}) };
+  return { id, ucgen: Math.round(tris), ag: meshes, malzeme: mats.size, boyut: [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2)], ...(obj.userData.__fake && obj.userData.__fake._holeStats ? { delik: obj.userData.__fake._holeStats } : {}), ...(window.__curl ? { kivrim: window.__curl.map((x) => +x.toFixed(2)) } : {}) };
 }
 
 // Kesit ölçüsü (m). Modelin ön ve yan siluetini dik izdüşümle çizer (2–5 mm/piksel) ve boyuna göre verilen yükseklik
@@ -216,6 +247,17 @@ export function shot(id, view = 'q') {
   if (view === 'el') { c.set(box.min.x + size.x * 0.12, box.min.y + size.y * 0.47, c.z); r = Math.max(0.16, size.y * 0.1); }
   // silahlı kişide 'el': silahın etrafına odaklan (tutuş denetimi)
   if (view === 'el' || view.startsWith('silah')) { let wm = null; scene.traverse((o) => { if (o.userData && o.userData.weaponId) wm = o; }); if (wm) { const wb = new THREE.Box3().setFromObject(wm); wb.getCenter(c); r = Math.max(0.14, wb.getSize(V(0, 0, 0)).length() * 0.7); } }
+  // [AR] modelin kendi kamerası (yerel koordinat, model dünyaya oturtulduktan sonra): sürücü/iç mekân görünüşleri
+  const own = place.last && place.last.userData.cams && place.last.userData.cams[view];
+  if (own) {
+    const o = place.last; o.updateMatrixWorld(true);
+    cam.fov = own.fov; cam.near = 0.02; cam.far = 200; cam.position.copy(o.localToWorld(V(...own.pos))); cam.updateProjectionMatrix(); cam.lookAt(o.localToWorld(V(...own.look)));
+    const R0 = size.length() / 2;
+    key.position.copy(c).add(V(-0.7, 1.25, 0.9).multiplyScalar(R0 * 3)); key.target.position.copy(c);
+    fill.position.copy(c).add(V(1, 0.4, 0.6).multiplyScalar(R0 * 3)); rim.position.copy(c).add(V(0.4, 0.9, -1).multiplyScalar(R0 * 3));
+    R.render(scene, cam); cam.fov = 28; cam.updateProjectionMatrix();
+    return R.domElement.toDataURL('image/jpeg', 0.88);
+  }
   const d = V(...(DIRS[view] || DIRS.q)).normalize();
   const dist = r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.06;
   cam.position.copy(c).addScaledVector(d, dist); cam.near = Math.max(0.02, dist - r * 3); cam.far = dist + r * 40; cam.updateProjectionMatrix(); cam.lookAt(c);

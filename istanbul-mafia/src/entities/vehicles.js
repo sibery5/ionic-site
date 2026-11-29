@@ -823,12 +823,43 @@ function bodyShell(S, lo = false) {
   return g;
 }
 
+// [AR] 3.1 kapı açılınca "iç sac": gövde kabuğu tek yüzlü, içinden bakınca arka yüzler çizilmiyor (karşı taraf boş/şeffaf),
+// bel çizgisindeki kaplama levhası sürücüyü göğsünden kesiyordu. Kabin bölgesindeki yan kabuk üçgenleri 1,5 cm içe kaydırılıp
+// ters sarımla iç döşeme olur (kapı açılınca cutDoorHole bunu da keser: |x| > hw - 0,02).
+// Kabuğun kabin bölgesindeki üst kapağı (bel çizgisinde, boyalı) içeride "zemin" gibi görünüyordu ve sürücünün bacaklarını örtüyordu:
+// kenardan 6 cm içerideki yukarı bakan üçgenler atılır (kenar şeridi pencere eşiği olarak kalır)
+function cabinLid(shell, S) {
+  const ws = S.cab.ws[0] - 0.03, rw = S.cab.rw[0] + 0.03, p = shell.attributes.position.array, ix = shell.index.array, keep = [];
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+    const x = (p[a] + p[b] + p[c]) / 3, y = (p[a + 1] + p[b + 1] + p[c + 1]) / 3, z = (p[a + 2] + p[b + 2] + p[c + 2]) / 3;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, up = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
+    if (up > 0.6 && y > S.belt - 0.1 && z < ws && z > rw && Math.abs(x) < S.hw(y, z) - 0.06) continue;
+    keep.push(ix[t], ix[t + 1], ix[t + 2]);
+  }
+  shell.setIndex(keep);
+}
+function innerTrim(shell, S) {
+  const ws = S.cab.ws[0] + 0.05, rw = S.cab.rw[0] - 0.05, g0 = shell.index ? shell.toNonIndexed() : shell, p = g0.attributes.position.array, out = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const x = (p[i] + p[i + 3] + p[i + 6]) / 3, y = (p[i + 1] + p[i + 4] + p[i + 7]) / 3, z = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+    if (z > ws || z < rw || y < S.cl + 0.08 || Math.abs(x) < S.W * 0.3) continue;
+    for (const k of [0, 6, 3]) { const xx = p[i + k]; out.push(xx - Math.sign(xx) * 0.015, p[i + k + 1], p[i + k + 2]); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.computeVertexNormals();
+  return g;
+}
+
 function buildGenericBody(B, S) {
   const { L, W, H, cl } = S;
   // --- alt gövde kabuğu (çamurluk kavisleriyle) + koyu alt taban ---
   const arches = S.arches.map((z) => ({ z, r: S.archR, y: S.archY })).sort((a, b) => a.z - b.z);
-  B.p(bodyShell(S));
+  const shell = bodyShell(S), closedCab = !S.open && S.st !== 'bus' && S.st !== 'truck';
+  if (closedCab) cabinLid(shell, S); // B.p'den önce: etiket aralıkları üçgen sayısına göre tutulur
+  B.p(shell);
   B.d(bx(W - 0.3, 0.03, L * 0.82, 0, cl + 0.04, 0), 0x0d0d0d);
+  if (closedCab) B.d(innerTrim(shell, S), S.trim || 0x3c3833);
   // kavis içi koyu astar
   for (const a of arches) {
     const g = new THREE.CylinderGeometry(a.r - 0.015, a.r - 0.015, W - 0.12, 14, 1, true, -Math.PI / 2, Math.PI);
@@ -968,8 +999,8 @@ function buildGenericBody(B, S) {
     const zTop = poly.filter((p) => p[1] > y1 - 1e-3).map((p) => p[0]);
     if (zTop.length >= 2) for (const g of strip(() => Math.max(...zTop), () => Math.min(...zTop), y1 - 0.025, y1 + 0.004, 0.005, 1)) B.d(g, 0x0a0a0a);
   });
-  // iç mekân zemini (bel çizgisinde koyu kaplama)
-  if (!open) B.d(bx(W - 0.3, 0.012, Math.abs(ws[0] - rw[0]) - 0.1, 0, b + 0.006, (ws[0] + rw[0]) / 2), S.interior);
+  // [AR] bel çizgisindeki iç kaplama levhası kaldırıldı (sürücüyü göğsünden kesiyor, kapı açılınca altı "sac" gibi görünüyordu);
+  // yerine iç döşeme (innerTrim), alt torpido/ön bölme ve orta konsol (buildInterior)
   // cam çıtası ve kapı çizgileri
   sideStripH(B, S, b + 0.012, rw[0] + 0.05, ws[0] - 0.05, 0.022, 0x111111, S.st === 'sedan' || S.st === 'wagon' || S.st === 'cabrio');
   for (const z of S.doorSeams) sideStripV(B, S, z, cl + 0.1, b - 0.01, 0.012, 0x0a0a0a);
@@ -1205,7 +1236,7 @@ function buildInterior(B, S, def) {
   const ic = S.interior;
   const open = S.open;
   const seatY = open ? open.fy + 0.1 : Math.max(cl + 0.25, b - 0.42);
-  const dz = ws - 0.95;
+  const dz = ws - (S.st === 'bus' ? 0.95 : 1.1); // [AR] 0,95 -> 1,1: simit göğse 0,33 m'deydi (kollar bükük, eller omuzda: "teslim olmuş"); artık ~0,48 m
   const seats = [];
   // koltuk: minder + sırt + başlık. seats listesine oturma noktası (minder üstü, yerel) eklenir
   const seat = (x, z, wide, y = seatY, n = 1) => {
@@ -1221,16 +1252,23 @@ function buildInterior(B, S, def) {
   } else {
     seat(W * 0.22, dz, false); seat(-W * 0.22, dz, false);
     if (open) seat(0, (open.zM + open.zR) / 2 + 0.12, true, open.fy2 + 0.08, 2);
-    else if (S.seats === 'car' && S.cab.rw[0] < dz - 1.0) seat(0, dz - 0.95, true, seatY, 3);
+    else if (S.seats === 'car' && S.cab.rw[0] < dz - 0.85) seat(0, Math.max(dz - 0.85, S.cab.rw[0] + 0.45), true, seatY, 3);
     if (S.seats === 'van' && S.st === 'van') for (let z = dz - 1.0; z > -S.L / 2 + 0.6; z -= 0.9) seat(0, z, true, seatY, 3);
   }
   // gösterge paneli ve direksiyon (sürücü solda: +x)
   B.d(rbx(W - 0.35, 0.16, 0.32, 0.05, 0, b + 0.02, ws - 0.44), 0x141414);
+  if (!open && S.st !== 'bus' && S.st !== 'truck') {
+    // [AR] alt torpido + ön bölme (kapı açılınca motor bölmesinin içi görünmesin), orta konsol, vites kolu
+    const fl = cl + 0.06, hD = b - 0.06 - fl;
+    B.d(bx(W - 0.32, hD, 0.2, 0, fl + hD / 2, ws - 0.12), 0x161616);
+    B.d(rbx(0.24, 0.3, 0.8, 0.05, 0, fl + 0.15, dz + 0.25), 0x1a1a1a);
+    B.d(cyl(0.014, 0.012, 0.16, 6, 'y', 0, fl + 0.38, dz + 0.45), 0x101010);
+    B.d(rbx(0.05, 0.06, 0.07, 0.02, 0, fl + 0.47, dz + 0.45), 0x222222);
+  }
   const dx = S.st === 'bus' ? W * 0.28 : W * 0.22, sy = b + 0.06, sz = ws - 0.62;
-  const ring = new THREE.TorusGeometry(S.st === 'bus' ? 0.24 : 0.18, 0.022, 6, 18);
-  ring.rotateX(-0.45); ring.translate(dx, sy, sz);
-  B.d(ring, 0x0e0e0e);
-  B.d(beam(dx, sy, sz, dx, sy - 0.12, sz + 0.25, 0.05, 0.05, true), 0x111111);
+  // [AR] direksiyon simidi ayrı ağ (T.steerGeo, simit düzleminde, merkez başlangıçta): direksiyon açısıyla döner, eller üstünde (seatDriver)
+  const wr = S.st === 'bus' ? 0.24 : 0.18;
+  B.d(beam(dx, sy - 0.03, sz + 0.06, dx, sy - 0.12, sz + 0.25, 0.05, 0.05, true), 0x111111);
   if (open) {
     // açık kasada görünen ayrıntılar: vites kolu, orta konsol, gösterge kadranları
     B.d(rbx(0.22, 0.14, 0.9, 0.04, 0, open.fy + 0.08, dz + 0.15), 0x161616);
@@ -1238,7 +1276,10 @@ function buildInterior(B, S, def) {
     for (const k of [-0.07, 0.07]) B.d(cyl(0.05, 0.05, 0.02, 12, 'z', dx + k, b + 0.1, ws - 0.39), 0x2a2a2a);
   }
   void def;
-  return { driver: [dx, seatY + 0.07, dz], seats, wheel: [dx, sy, sz, S.st === 'bus' ? 0.24 : 0.18] }; // [B1] wheel: sürücünün elleri
+  const sw = [colorize(new THREE.TorusGeometry(wr, 0.022, 6, 20), 0x0e0e0e), colorize(cyl(0.05, 0.055, 0.06, 12, 'z', 0, 0, 0.02), 0x161616)];
+  for (const a of [0, Math.PI, -Math.PI / 2]) sw.push(colorize(beam(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.01, Math.cos(a) * (wr - 0.015), Math.sin(a) * (wr - 0.015), 0, 0.04, 0.014, true), 0x141414));
+  // wheel: [x, y, z, yarıçap, eğim]: [B1] sürücünün elleri / [AR] simit pivotu
+  return { driver: [dx, seatY + 0.07, dz], seats, wheel: [dx, sy, sz, wr, -0.45], steerGeo: mergeGeometries(sw) };
 }
 
 // ---- özel donanımlar ----
@@ -1296,7 +1337,7 @@ function buildCarTemplate(type, def) {
   const fr = CAR_LIKE.has(S.st) ? buildFrontRearCar(B, S) : buildFrontRear(B, S);
   const inter = buildInterior(B, S, def);
   const { L, W, H, cl } = S;
-  const T = { S, decals: [], extras: [], plates: [], siren: false, wheelR: S.r, driver: inter.driver, seats: inter.seats, wheel: inter.wheel };
+  const T = { S, decals: [], extras: [], plates: [], siren: false, wheelR: S.r, driver: inter.driver, seats: inter.seats, wheel: inter.wheel, steerGeo: inter.steerGeo };
   const st = S.st;
   const liv = def.livery || st;
   // plakalar
@@ -1651,6 +1692,12 @@ export function buildCarModel(type, color) {
     (T.moto ? chassis : root).add(piv);
     wheels.push({ piv, spin, front: w.front, sign: w.side < 0 ? -1 : 1, x: w.x, z: w.z, y0: w.y || T.wheelR, strut, lift: 0 });
   }
+  // [AR] direksiyon simidi: eğik pivot (sürücüye bakar) + yerel z ekseninde dönen simit
+  let steerWheel = null;
+  if (T.steerGeo && T.wheel) {
+    const sp = new THREE.Group(); sp.position.set(T.wheel[0], T.wheel[1], T.wheel[2]); sp.rotation.x = T.wheel[4] || 0; chassis.add(sp);
+    steerWheel = new THREE.Mesh(T.steerGeo, darkMat); sp.add(steerWheel);
+  }
   // sürücü maketi
   const drv = new THREE.Mesh(T.dummyGeo || dummyGeo(T.moto), darkMat);
   drv.position.set(T.driver[0], T.driver[1], T.driver[2]);
@@ -1662,7 +1709,7 @@ export function buildCarModel(type, color) {
   root.add(pool);
   Object.assign(root.userData, {
     bodyMesh: bodyM, darkMesh: darkM, chromeMesh: chromeM, glassMesh: glassM, decalMeshes, chassis, wheels, wheelR: T.wheelR, lights: lightsMat.userData, lightsMat,
-    driverDummy: drv, driverTorso: drv, siren: T.siren, pool, plateGeo, turret, barrel, template: T, moto: !!T.moto,
+    driverDummy: drv, driverTorso: drv, steerWheel, siren: T.siren, pool, plateGeo, turret, barrel, template: T, moto: !!T.moto,
   });
   if (T.far) {
     const far = new THREE.Group(); far.visible = false;
@@ -1742,6 +1789,9 @@ const PHYS = {
 // [deniz] D7: alev yalnız spor/V8/motosiklet ve tuning (motor yükseltmesi) araçlarda; sıradan binek alev atmaz
 const FLAME_SND = { sport: 'sport', v8: 'v8', moto: 'moto' };
 const flameOf = (P, g) => FLAME_SND[P.snd] || (g.state && g.state.carUpgrade && (P.snd === 'car' || P.snd === 'small') ? 'sport' : null);
+// [AR] 3.1 sahibin isteği ("vites sesi aşırı kötü"): alev görseli kalır, patlama SESİ yalnız spor sınıfında, kısık (2.0: 0,6–1) ve seyrek (2.0: %80)
+const POP_P = 0.25, POP_K = 0.3;
+export const STEER_RATIO = 2.8; // [AR] simit / tekerlek açısı (tam kilitte ~100°; gerçek ~15:1 eller çapraz geçerdi)
 const rnd = (k = 1) => (Math.random() * 2 - 1) * k;
 
 // birleşik geometriden etiket aralığını ayrı geometri olarak kopyala
@@ -1969,6 +2019,11 @@ export class Vehicle {
             const inner = new THREE.BufferGeometry(); inner.setAttribute('position', sub.attributes.position); inner.setAttribute('normal', sub.attributes.normal);
             const ix = sub.index.array.slice(); for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = t; }
             inner.setIndex(new THREE.BufferAttribute(ix, 1)); grp.add(new THREE.Mesh(colorize(inner, 0x2a2624), darkMat));
+            // [AR] kapı iç paneli: kolçak, iç kol, cep (düz döşeme yerine okunur bir kapı içi)
+            const S = T.S, L = dd.z1 - dd.z0, yA = dd.y1 - 0.17, zm = (dd.z0 + dd.z1) / 2 - hz, xi = (y) => dd.s * (S.hw(y, dd.z0 + L / 2) - 0.035) - hx;
+            grp.add(new THREE.Mesh(mergeGeometries([colorize(rbx(0.06, 0.05, L * 0.62, 0.02, xi(yA), yA, zm - L * 0.05), 0x35302a),
+              colorize(rbx(0.03, 0.12, L * 0.5, 0.01, xi(dd.y0 + 0.12), dd.y0 + 0.12, zm - L * 0.08), 0x221f1c),
+              colorize(rbx(0.025, 0.03, 0.12, 0.01, xi(yA + 0.08), yA + 0.08, zm + L * 0.3), 0x9a9a9a)]), darkMat));
           }
           any = true;
         }
@@ -2005,18 +2060,33 @@ export class Vehicle {
       const p = g.attributes.position.array, ix = g.index.array, n = ix.length;
       const tagged = new Uint8Array(n / 3); for (const r of T.tags[kind] || []) for (let t = r.i0 / 3; t < (r.i0 + r.ni) / 3; t++) tagged[t] = 1;
       let cut = 0;
+      // [AR] köşelerin hepsi kapı dikdörtgeninde (1 mm pay) olan üçgen kesilir; kenarı kesenlerin içerideki köşeleri kenara kayar.
+      // Eskiden ağırlık merkezi testi: 0,2 m'lik gövde sütunları kapı kenarından taşıyor, boşluk testere dişi gibi kalıyordu.
+      const inR = (v, m) => p[v] * dd.s > 0 && p[v + 2] > dd.z0 - m && p[v + 2] < dd.z1 + m && p[v + 1] > dd.y0 - m && p[v + 1] < dd.y1 + m && Math.abs(p[v]) >= S.hw(p[v + 1], p[v + 2]) - 0.15;
+      const snap = new Set();
       for (let t = 0; t < n / 3; t++) {
         if (tagged[t]) continue;
         const a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
         const x = (p[a] + p[b] + p[c]) / 3, y = (p[a + 1] + p[b + 1] + p[c + 1]) / 3, z = (p[a + 2] + p[b + 2] + p[c + 2]) / 3;
-        if (x * dd.s <= 0 || z <= dd.z0 + e || z >= dd.z1 - e || y <= dd.y0 + e || y >= dd.y1 - e) continue;
-        if (Math.abs(x) < S.hw(y, z) - (kind === 'paint' ? 0.03 : 0.02)) continue;
-        ix[t * 3 + 1] = ix[t * 3]; ix[t * 3 + 2] = ix[t * 3]; cut++;
+        if (x * dd.s <= 0 || Math.abs(x) < S.hw(y, z) - (kind === 'paint' ? 0.03 : 0.02)) continue;
+        if (inR(a, 0.001) && inR(b, 0.001) && inR(c, 0.001)) { ix[t * 3 + 1] = ix[t * 3]; ix[t * 3 + 2] = ix[t * 3]; cut++; continue; }
+        for (const v of [a, b, c]) if (inR(v, -e)) snap.add(v);
       }
+      // [AR] kenarı kesen üçgenlerin boşluk içindeki köşeleri en yakın kapı kenarına kayar: kesik testere dişi gibi değil, kapı çizgisinde düz
+      for (const v of snap) {
+        const x = p[v], y = p[v + 1], z = p[v + 2], off = Math.abs(x) - S.hw(y, z);
+        const d = [z - dd.z0, dd.z1 - z, y - dd.y0, dd.y1 - y], k = d.indexOf(Math.min(...d));
+        const ny = k === 2 ? dd.y0 : k === 3 ? dd.y1 : y, nz = k === 0 ? dd.z0 : k === 1 ? dd.z1 : z;
+        p[v] = Math.sign(x) * (S.hw(ny, nz) + off); p[v + 1] = ny; p[v + 2] = nz;
+      }
+      if (snap.size) g.attributes.position.needsUpdate = true;
+      (this._holeStats || (this._holeStats = {}))[kind] = [cut, snap.size];
       if (cut) g.index.needsUpdate = true;
     }
-    const zc = (dd.z0 + dd.z1) / 2, yc = (dd.y0 + dd.y1) / 2;
-    this.mesh.userData.chassis.add(new THREE.Mesh(colorize(bx(0.02, dd.y1 - dd.y0, dd.z1 - dd.z0, 0, yc, zc), 0x141414), darkMat));
+    // [AR] orta hattaki koyu bölme kaldırıldı (iç döşeme karşı tarafı örter; bölme koltuklar arasında siyah duvar gibi görünüyordu).
+    // Kapı boşluğu kenarı: eşik (dış kabuk ile iç döşeme arasındaki 1,5 cm aralık görünmesin)
+    const zc = (dd.z0 + dd.z1) / 2, hw = S.hw(dd.y0, zc);
+    this.mesh.userData.chassis.add(new THREE.Mesh(colorize(bx(0.05, 0.03, dd.z1 - dd.z0, dd.s * (hw - 0.02), dd.y0 + 0.012, zc), 0x1c1c1c), darkMat));
   }
 
   // Parça kopar (tampon/kaput/kapı/ayna): aralığı ayrı uçan parçaya taşı, gövdede çökert
@@ -2393,7 +2463,7 @@ export class Vehicle {
       if (this.gear > g0 && P.turbo && a.turbo && throttle > 0.5 && this.rpm > 0.7) a.turbo(0.8);
       // [A2] egzoz alevi: vites yükseltmede (gazdayken) ve düşürmede kısa alev + patlama
       const fk = flameOf(P, g);
-      if (fk && (this.gear < g0 ? fs > 6 : throttle > 0.5 && this.rpm > 0.6)) { this.flameT = 0.16; this.flameK = this.gear > g0 ? 1 : 0.7; if (a.exhaustPops) a.exhaustPops(fk, 0.6); }
+      if (fk && (this.gear < g0 ? fs > 6 : throttle > 0.5 && this.rpm > 0.6)) { this.flameT = 0.16; this.flameK = this.gear > g0 ? 1 : 0.7; if (P.snd === 'sport' && a.exhaustPops && Math.random() < POP_P) a.exhaustPops('sport', POP_K); }
       // [B1] vites küçültmede devir eşleme gazı (blip): devir anında yükselir
       if (this.gear < g0 && fs > 3) this.rpm = Math.min(1.05, this.rpm + 0.22);
     }
@@ -2406,7 +2476,7 @@ export class Vehicle {
       if (P.turbo && a.turbo) a.turbo(0.6); // turbo boşaltma "pışşt"
       // [B1] egzoz patlamaları: spor/V8/motosiklet sınıfı gaz kesince
       const fk = flameOf(P, g);
-      if (fk && a.exhaustPops && Math.random() < 0.8) a.exhaustPops(fk, Math.min(1, this.rpm));
+      if (fk && P.snd === 'sport' && a.exhaustPops && Math.random() < POP_P) a.exhaustPops('sport', POP_K * Math.min(1, this.rpm));
       if (fk) { this.flameT = 0.22; this.flameK = 0.85; } // [A2] gaz kesince yüksek devirde alev
     }
     // [B1] devir sınırlayıcı: vites sonunda tam gazda devir titrer (son vites hariç)
@@ -2494,6 +2564,7 @@ export class Vehicle {
       w.spin.rotation.x += spinA * w.sign;
       if (w.front) w.piv.rotation.y = this.steerAng;
     }
+    if (ud.steerWheel) ud.steerWheel.rotation.z = -clamp(this.steerAng * STEER_RATIO, -1.9, 1.9); // [AR] simit: sola (+) dönüş sürücüden bakınca saat yönünün tersi
     if (P.steer === 0) for (const w of ud.wheels) w.spin.rotation.x += (this.yawRate * 1.6 * dt / ud.wheelR) * (w.piv.position.x > 0 ? -1 : 1) * w.sign;
     if (this.T && this.T.animate) this.T.animate(this, dt);
     this.updateLights(dt, throttle, hb, isPlayer);

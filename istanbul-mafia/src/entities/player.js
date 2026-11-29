@@ -470,7 +470,8 @@ export class Player extends Actor {
       const fwdSpd = v.fs !== undefined ? v.fs : sp;
       // gidiş yönü: kayarken/driftte kamera hareket yönüne kayar (virajın içine bakış)
       const velYaw = sp > 4 ? Math.atan2(v.vx, v.vz) : v.heading;
-      const travel = fwdSpd >= -0.5 ? v.heading + angleWrap(velYaw - v.heading) * 0.45 : v.heading + Math.PI;
+      // [AR] geri giderken kamera arkada kalır (eskiden araç önüne dönüyordu: ekranda yön ve direksiyon ters çevriliyor gibiydi)
+      const travel = fwdSpd >= -0.5 ? v.heading + angleWrap(velYaw - v.heading) * 0.45 : v.heading;
       const lead = clamp((v.yawRate || 0) * 0.22, -0.3, 0.3); // dönüşe doğru öne bakış
       const idle = this.carCamIdle;
       this.zoomNow = 1;

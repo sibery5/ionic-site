@@ -97,6 +97,16 @@ function measure(type) {
   // [deniz] D6: 60 km/s'de 90° viraj (klavye: tam direksiyon, gaz hızı korur) — azami kayma açısı ve virajın yarıçapı
   { at(v, 60 / 3.6); let sm = 0, t9 = 0; while (Math.abs(v.heading) < Math.PI / 2 && t9 < 6) { step(v, hold(v, 60 / 3.6), 1, false); sm = Math.max(sm, slip(v)); t9 += DT; }
     o.turn90slip = +sm.toFixed(1); o.turn90R = +(Math.hypot(v.x, v.z) / Math.SQRT2).toFixed(0); o.turn90kmh = +kmh(v).toFixed(0); }
+  // [AR] 3.1: fren gecikmesi (pedaldan sonra yavaşlama >= 0,8 x tam fren olana dek), S basılı: önce dur sonra geri (duruş süresi),
+  // geri azami hız, geri giderken direksiyon (gerçek araç: yaw işareti = fs x direksiyon), bırakınca durma süresi ve sürünme
+  { at(v, 100 / 3.6); let t = 0, prev = v.fs; while (t < 1) { step(v, -1, 0, false); t += DT; if ((prev - v.fs) / DT >= 0.8 * v.brakeDecel) break; prev = v.fs; } o.brakeLag = +t.toFixed(3); }
+  { at(v, 30 / 3.6); let t = 0, still = 0, rv = 0, tRev = -1;
+    while (t < 12) { step(v, -1, 0, false); t += DT; if (Math.abs(v.fs) < 0.05) still += DT; if (v.fs < -0.3 && tRev < 0) tRev = t; rv = Math.min(rv, v.fs); }
+    o.stopHold = +still.toFixed(2); o.revKmh = +(-rv * 3.6).toFixed(1);
+    let yw = 0; for (let i = 0; i < N(1); i++) { step(v, -1, 1, false); yw += v.yawRate * DT; }
+    o.revSteerOk = Math.sign(yw) === Math.sign(v.fs * 1); }
+  { at(v, 10 / 3.6); let t = 0; while (Math.abs(v.fs) > 0.01 && t < 10) { step(v, 0, 0, false); t += DT; } o.coastStop10 = +t.toFixed(2);
+    const x0 = v.x, z0 = v.z; for (let i = 0; i < N(3); i++) step(v, 0, 0, false); o.creep3s = +Math.hypot(v.x - x0, v.z - z0).toFixed(3); }
   return o;
 }
 const types = process.argv.slice(2).length ? process.argv.slice(2) : ['sedan', 'gt', 'suv', 'motor', 'bus'];

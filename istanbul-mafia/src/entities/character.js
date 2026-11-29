@@ -1907,19 +1907,23 @@ export function seatDriver(v, dt, drv, want) {
     const car = !!T.wheel, g = [new THREE.Vector3(), new THREE.Vector3()], gl = [];
     let seat, ped;
     if (car) {
-      const [wx, wy, wz, r] = T.wheel, sd = T.driver;
-      // direksiyon tutuşu saat 10 ve 2 (simit -0.45 rad sürücüye eğik): yerel noktalar
-      gl.push([wx + r * 0.82, wy + r * 0.52, wz - r * 0.25], [wx - r * 0.82, wy + r * 0.52, wz - r * 0.25]);
+      const r = T.wheel[3], sd = T.driver;
+      // [AR] direksiyon tutuşu saat 10 ve 2: simidin kendi düzleminde (ud.steerWheel yereli), simitle birlikte döner; bilek simidin 3 cm berisinde
+      gl.push([r * 0.86, r * 0.5, -0.03], [-r * 0.86, r * 0.5, -0.03]);
       seat = [sd[0], sd[1], sd[2] + 0.02];
       const fy = Math.max((T.S && T.S.cl || 0.15) + 0.06, sd[1] - 0.5);
       ped = [[sd[0] + 0.11, fy, sd[2] + 0.66], [sd[0] - 0.13, fy, sd[2] + 0.62]];
     } else {
-      const P = T.riderPose; seat = P.seat.slice(); ped = P.pegs.map((p) => p.slice()); gl.push(P.grips[0].slice(), P.grips[1].slice());
+      const P = T.riderPose; seat = P.seat.slice(); ped = P.pegs.map((p) => p.slice());
+      // [AR] motosiklet: gidon uçları direksiyon grubunun yerelinde (gidon dönünce eller de döner); grup yoksa sabit nokta
+      if (ud.steerGrp) gl.push([0.28, 0.06, -0.08], [-0.28, 0.06, -0.08]); else gl.push(P.grips[0].slice(), P.grips[1].slice());
     }
     S = ud.seatSt = { speed: 0, gl, ride: { seat, pedals: ped, grips: g, crank: 0, steer: 0, lean: 0, speed: 0, car } };
   }
-  ch.updateWorldMatrix(true, false);
-  for (let i = 0; i < 2; i++) { const p = S.gl[i]; ch.localToWorld(S.ride.grips[i].set(p[0], p[1], p[2])); }
+  // [AR] tutamak çerçevesi: arabada simit, motosiklette gidon grubu (ikisi de direksiyonla döner)
+  const hold = (S.ride.car ? ud.steerWheel : ud.steerGrp) || ch;
+  hold.updateWorldMatrix(true, false);
+  for (let i = 0; i < 2; i++) { const p = S.gl[i]; hold.localToWorld(S.ride.grips[i].set(p[0], p[1], p[2])); }
   S.ride.steer = v.steerAng || 0; S.ride.lean = v.lean || 0; S.ride.speed = Math.abs(v.fs || 0);
   M.animate(dt, S);
   return true;

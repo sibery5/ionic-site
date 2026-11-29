@@ -319,6 +319,7 @@ export function actorVsVehicle(g, v, a, dt) {
 // Vehicle.update'ten ayrıldı: DOM/three bağımlılığı yok, scripts/test/drivefeel-node.mjs ile node'da ölçülür.
 // I: { throttle, steer, hb, canDrive, offRoad, fs, ls, max, wet } (çağıran yeniden kullanır, ayırma yok). Sonuç v.fs/v.ls/v.vx/v.vz.
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const REV_MAX = 30 / 3.6; // [AR] geri vites azami hızı
 export function driveDynamics(v, dt, I) {
   const def = v.def, P = v.P, throttle = I.throttle, steer = I.steer, hb = I.hb, canDrive = I.canDrive, offRoad = I.offRoad, max = I.max;
   let fs = I.fs, ls = I.ls;
@@ -334,12 +335,13 @@ export function driveDynamics(v, dt, I) {
   const brakeWant = throttle < 0 && fs > 0.5 ? -throttle : 0;
   // 1.5 (oyuncu: "frenler tutmuyor"): basınç ~0,05 sn'de dolar; binek ~1,5 g, spor ~1,6 g, ağır araç ~0,85 g.
   // 100 km/s'den duruş ~35 m'den ~26 m'ye iner (gerçekçi sınırın biraz üstü, oyun hissi için).
-  v.brakeP = (v.brakeP || 0) + (brakeWant - (v.brakeP || 0)) * Math.min(1, dt * (brakeWant > (v.brakeP || 0) ? 20 : 16));
+  // [AR] 3.1: basınç dolumu 20 -> 32/sn: pedala basınca 0,1 sn içinde tam yavaşlamanın ~%95'i ("fren yok" hissi)
+  v.brakeP = (v.brakeP || 0) + (brakeWant - (v.brakeP || 0)) * Math.min(1, dt * (brakeWant > (v.brakeP || 0) ? 32 : 16));
   // [deniz] D6 (3.0): binek ~1,6 g (24 m) gerçek dışıydı; ABS'li gerçek fren ~0,95-1,05 g: 100 km/s'den 38-45 m.
   // Spor araç (yüksek tutuş) üst sınırda, motosiklet ayrı (ön/arka fren dengesi, ~0,9 g), ağır araç değişmedi.
   v.brakeDecel = heavy ? Math.min(muGrip * 1.15, 8.5) : P.snd === 'moto' ? Math.min(muGrip * 0.6, 8.6) : clamp(muGrip * 0.66, 7.5, 9.4);
   if (throttle > 0) {
-    if (fs < -0.5) fs += v.brakeDecel * throttle * dt; // geri giderken ileri gaz = fren
+    if (fs < -0.5) { fs += v.brakeDecel * throttle * dt; if (fs > -0.5) fs = 0; } // geri giderken ileri gaz = fren ([AR] durunca sıfır, sürünme yok)
     else {
       // vites çarpanı (1. vites güçlü, son vites zayıf) x devir tork eğrisi (orta devirde tepe) x hava direnci
       const gm = 1.3 - 0.6 * (v.gear / Math.max(1, nG - 1));
@@ -352,9 +354,22 @@ export function driveDynamics(v, dt, I) {
   } else if (throttle < 0) {
     // [A2] ABS: direksiyon kırıkken fren gücünün bir kısmı yanal tutuşa bırakılır (sürtünme çemberi) -> fren + dönüş birlikte
     const absK = 1 - 0.3 * Math.min(1, Math.abs(v.steerAng) / Math.max(0.05, P.steer / (1 + (fs * fs) / 520)));
-    if (fs > 0.5) fs -= Math.min(fs, (v.brakeDecel + Math.min(0.6, sp * 0.02)) * v.brakeP * absK * dt);
-    else if (fs > -max * 0.3) fs += def.accel * 0.35 * throttle * dt;
-  } else fs -= Math.sign(fs) * Math.min(Math.abs(fs), (0.7 + sp * 0.012 + (offRoad ? 1.5 : 0)) * dt); // motor freni + yuvarlanma
+    if (fs > 0.5) {
+      fs -= Math.min(fs, (v.brakeDecel + Math.min(0.6, sp * 0.02)) * v.brakeP * absK * dt);
+      // [AR] fren aracı durdurunca kısa bekleme (S basılı kalsa da önce durur, sonra geri vites; eskiden 0,5 m/s'de doğrudan geri ivme)
+      if (fs <= 0.5) { fs = 0; v.revHold = 0.35; }
+    } else if ((v.revHold || 0) > 0) { v.revHold -= dt; fs -= Math.sign(fs) * Math.min(Math.abs(fs), 6 * dt); }
+    else {
+      // [AR] geri vites: azami 30 km/s (eskiden azami hızın %30'u: binekte ~60 km/s), sınıra yumuşak yaklaşır
+      const rMax = Math.min(REV_MAX, max * 0.3);
+      if (fs > -rMax) fs = Math.max(-rMax, fs + def.accel * 0.35 * throttle * (1 - 0.7 * (fs / -rMax) ** 2) * dt);
+    }
+  } else {
+    // motor freni + yuvarlanma; [AR] düşük hızda (< 4 m/s) yuvarlanma direnci + rölanti freni artar: bırakınca araç sürünmez (~2 sn'de durur)
+    const low = sp < 4 ? 2.2 * (1 - sp / 4) : 0;
+    fs -= Math.sign(fs) * Math.min(Math.abs(fs), (0.7 + sp * 0.012 + low + (offRoad ? 1.5 : 0)) * dt);
+  }
+  if (throttle >= 0) v.revHold = 0;
   if (throttle >= 0) v.brakeP *= Math.exp(-dt * 16);
   // el freni: arka tekerlekler kilitlenir -> ~0.45 g yavaşlama (eskiden aracı olduğu yerde durduruyordu)
   if (hb) fs -= Math.sign(fs) * Math.min(Math.abs(fs), (canDrive ? 3.2 : 7.5) * dt);
