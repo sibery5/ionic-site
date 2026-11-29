@@ -90,6 +90,20 @@ module.exports = async (p, out) => {
     return { d0, tr, td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
   });
   check('Jet: iniş (takım açık, hasarsız) ve pistte durma', !j5.destroyed && j5.td && j5.tStop > 0 && j5.stopZ > -965 && j5.stopZ < -415 && Math.abs(j5.stopX - 946) < 16, j5);
+  // ---------- 6) jet füzesi: burun konisinde 1 sn -> kilit, sağ tık -> güdümlü füze ----------
+  const j6 = await p.evaluate(() => {
+    const g = game, v = window.__j; v.grounded = false;
+    const c = g.vehicles.add('sedan', 946, -700, 0); c.parked = true;
+    const P = new THREE_V(946, 120, -1000), hold1 = () => { v.pos.copy(P); v.V.set(0, 0, 0); const d = new THREE_V(c.pos.x - P.x, c.pos.y + 0.8 - P.y, c.pos.z - P.z).normalize(); v.q.setFromUnitVectors(new THREE_V(0, 0, 1), d); v.mesh.quaternion.copy(v.q); };
+    let tLock = -1, t = 0;
+    sim(2, () => { hold1(); t += 1 / 30; if (tLock < 0 && v.lock && v.lock.on === c) tLock = t; });
+    const n0 = (v.guided || []).length; v.misT = 0;
+    g.input.mouse.right = true; sim(1 / 30, hold1); g.input.mouse.right = false; sim(1 / 30, hold1);
+    const nz = new THREE_V(0, 0, 1).applyQuaternion(v.mesh.quaternion); const R = { dbg: { lock: v.lock && { k: v.lock.k, cand: !!v.lock.cand, on: !!v.lock.on }, dot: +v.lockDot(c, v.pos, nz).toFixed(4), gr: v.grounded, drv: !!v.driver, des: v.destroyed, cp: c.pos.toArray().map(Math.round), inList: g.vehicles.list.includes(c) }, tLock: +tLock.toFixed(2), guided: (v.guided || []).length - n0, hud: g.combat.reticle.state.mode };
+    g.vehicles.remove && g.vehicles.remove(c);
+    return R;
+  });
+  check('Jet: burun kilidi ≤ 1,3 sn, sağ tık güdümlü füze, HUD jet modu', j6.tLock > 0 && j6.tLock <= 1.3 && j6.guided === 1 && j6.hud === 'jet', j6);
   // ---------- 7) helikopter senaryosu ----------
   const h = await p.evaluate(() => {
     const g = game, pl = g.player; g.vehicles.ejectDriver(window.__j);
