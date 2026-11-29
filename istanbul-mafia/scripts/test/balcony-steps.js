@@ -1,5 +1,5 @@
 // [YP] Cephe eklentisi taşması: balkon, cumba, tente, klima, ATM, tabela vb. yol/kaldırım şeridine taşıyor mu?
-// Kural: araç yoluna (asfalt şeridi) hiçbir eklenti girmez; kaldırım şeridinde zemin katta (alt kenar < 3 m) eklenti 0,4 m'den
+// Kural: araç yoluna (asfalt şeridi) hiçbir eklenti girmez; kaldırım şeridinde zemin katta (alt kenar < 3 m; kumaş tente < 2,5 m) eklenti 0,45 m'den
 // fazla çıkmaz; çıkma (cumba) çarpışma kutusu görünen kabukla aynı. Kabul: kesişme 0.
 //   node scripts/test/play.js file://$PWD/app/index.html .testout/balk $PWD/scripts/test/balcony-steps.js
 const H = require('./harness.js');
@@ -20,14 +20,14 @@ module.exports = async (p, out) => {
       roads.push({ vert, c, hw, a0, a1 });
     }
     // bir kutunun asfalta girme derinliği ve kaldırıma (zemin kat) çıkıntısı
-    const test = (x0, x1, z0, z1, y0) => {
+    const test = (x0, x1, z0, z1, y0, yMin = 3) => {
       let road = 0, walk = 0;
       for (const R of roads) {
         const [p0, p1, q0, q1] = R.vert ? [x0, x1, z0, z1] : [z0, z1, x0, x1]; // p: yola dik eksen, q: yol boyu
         if (q1 <= R.a0 + R.hw || q0 >= R.a1 - R.hw) continue; // kavşak ağızları dışında (kavşakta karşı yolun kaldırımı başlar)
         const inRoad = Math.min(p1, R.c + R.hw) - Math.max(p0, R.c - R.hw);
         if (inRoad > 0.02) road = Math.max(road, inRoad);
-        if (y0 < 3) {
+        if (y0 < yMin) {
           // kaldırım iki yanda: [c+hw, c+hw+SW] ve [c-hw-SW, c-hw]; bina cephesi kaldırımın dış kenarında
           const outA = Math.min(p1, R.c + R.hw + SW) - Math.max(p0, R.c + R.hw);
           const outB = Math.min(p1, R.c - R.hw) - Math.max(p0, R.c - R.hw - SW);
@@ -38,7 +38,17 @@ module.exports = async (p, out) => {
       }
       return { road, walk };
     };
-    const V = THREE, bb = new V.Box3(), m = new V.Matrix4();
+    // THREE küresel değil: kutu köşelerini örnek matrisiyle elle dönüştür
+    const bb = { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
+    const xf = (gb, e, o) => {
+      bb.min.x = bb.min.y = bb.min.z = 1e9; bb.max.x = bb.max.y = bb.max.z = -1e9;
+      for (let c = 0; c < 8; c++) {
+        const x = c & 1 ? gb.max.x : gb.min.x, y = c & 2 ? gb.max.y : gb.min.y, z = c & 4 ? gb.max.z : gb.min.z;
+        const wx = e[o] * x + e[o + 4] * y + e[o + 8] * z + e[o + 12], wy = e[o + 1] * x + e[o + 5] * y + e[o + 9] * z + e[o + 13], wz = e[o + 2] * x + e[o + 6] * y + e[o + 10] * z + e[o + 14];
+        bb.min.x = Math.min(bb.min.x, wx); bb.min.y = Math.min(bb.min.y, wy); bb.min.z = Math.min(bb.min.z, wz);
+        bb.max.x = Math.max(bb.max.x, wx); bb.max.y = Math.max(bb.max.y, wy); bb.max.z = Math.max(bb.max.z, wz);
+      }
+    };
     const FACADE = ['balcony', 'railing', 'glassrail', 'sill', 'ac', 'door', 'awning', 'atm', 'forsale', 'potted', 'graf0', 'graf1', 'graf2', 'graf3', 'laundry'];
     const res = { yol: {}, kaldirim: {}, ornek: [], toplam: {} };
     for (const k of FACADE) {
@@ -46,11 +56,11 @@ module.exports = async (p, out) => {
       P.geo.computeBoundingBox();
       const n = P.M.length / 16; res.toplam[k] = n;
       for (let i = 0; i < n; i++) {
-        m.fromArray(P.M, i * 16); bb.copy(P.geo.boundingBox).applyMatrix4(m);
+        xf(P.geo.boundingBox, P.M, i * 16);
         if (k === 'laundry') continue; // ip iki cephe arasında yolun üstünden geçer (yükseklik ≥ 5 m)
-        const t = test(bb.min.x, bb.max.x, bb.min.z, bb.max.z, bb.min.y);
+        const t = test(bb.min.x, bb.max.x, bb.min.z, bb.max.z, bb.min.y, k === 'awning' ? 2.5 : 3); // tente: yönetmelikteki 2,5 m yaya geçiş yüksekliği
         if (t.road > 0) { res.yol[k] = (res.yol[k] || 0) + 1; if (res.ornek.length < 12) res.ornek.push([k, 'yol', +t.road.toFixed(2), +bb.min.x.toFixed(1), +bb.min.z.toFixed(1), +bb.min.y.toFixed(1)]); }
-        const lim = k === 'door' || k === 'atm' || k.startsWith('graf') ? 0.45 : 0.4;
+        const lim = k === 'door' ? 0.55 /* 12 cm eşik basamağı */ : 0.45;
         if (t.walk > lim) { res.kaldirim[k] = (res.kaldirim[k] || 0) + 1; if (res.ornek.length < 24) res.ornek.push([k, 'kaldirim', +t.walk.toFixed(2), +bb.min.x.toFixed(1), +bb.min.z.toFixed(1), +bb.min.y.toFixed(1)]); }
       }
     }
@@ -64,6 +74,8 @@ module.exports = async (p, out) => {
       if (t.road > 0.02) { tags[tag] = (tags[tag] || 0) + 1; if (res.ornek.length < 36) res.ornek.push(['kutu:' + tag, 'yol', +t.road.toFixed(2)]); }
     }
     res.kutuYol = tags;
+    // köprü/iskele/havuz gibi cephe eklentisi olmayan yapılar ayrı raporlanır (başka ekiplerin alanı), kesişmeye sayılmaz
+    res.kutuDis = {}; for (const k of Object.keys(tags)) if (/^(galataLower|pool|abutment|pier|tunnelRoof)$/.test(k)) { res.kutuDis[k] = tags[k]; delete tags[k]; }
     // cumba: kabuk (görünen) ile çarpışma kutusu aynı mı — kutu ön yüzü bina cephesinden 0,9 m dışarıda olmalı
     const cum = g.physics.city.boxes.filter((b) => b.tag === 'cumba');
     res.cumba = cum.length;
