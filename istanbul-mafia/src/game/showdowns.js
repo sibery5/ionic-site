@@ -136,7 +136,12 @@ export class Showdowns {
       const pd = Math.hypot(p.pos.x - J.x, p.pos.z - J.z);
       if (!J.alerted && (pd < SHOWDOWN_CFG.engageR || J.enemies.some((n) => n.state === 'attack' || n.hp < n.maxHp))) {
         J.alerted = true;
-        J.enemies.forEach((n, i) => { if (!n.dead) n.engage(p, 0.6 + i * 0.25); });
+        J.enemies.forEach((n, i) => {
+          if (n.dead) return;
+          n.engage(p, 0.6 + i * 0.25);
+          // kuşatma: her üç korumadan biri baştan yandan dolaşır (genel YZ'deki %25'lik zar 12 sn'de çoğu kez kuşatma kurmuyordu)
+          if (n !== J.leader && i % 3 === 1) { n.side = i % 2 ? 1 : -1; const f = n.findFlank(p); if (f) { n.tac = 'flank'; n.flankPt = f; n.tacT = 8; } }
+        });
         g.ui.bark(J.leader, 'Baskın var! Sarın etrafını!');
       }
     } else if (def.kind === 'convoy') {
