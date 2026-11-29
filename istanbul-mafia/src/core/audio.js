@@ -825,3 +825,44 @@ async function renderEngine(kind) {
 }
 for (const k of ['small', 'car', 'v8', 'diesel', 'truck', 'moto']) addRender('engine_' + k, () => renderEngine(k));
 
+
+// [AR] sürüş sesi ölçümü: oyundaki gibi hızlanma + 3 vites yükseltme (0,2 sn gaz kesik) + yüksek devirde gaz kesme + vites düşürme.
+// vehicles.js'in çağırdığı sesler (gearShift, turbo, exhaustPops) aynı anlarda çalınır; tıkırtı/kopma ölçümü: scripts/test/engine-click.js
+const DRIVE_EV = [[2.6, 'up'], [4.4, 'up'], [6.0, 'up'], [7.4, 'lift'], [8.6, 'down']];
+function driveAt(t) {
+  // [devir, gaz]: rölanti 1 sn -> vites başına devir 0,45 -> 1,0 tırmanır; vitesten sonra 0,2 sn kesik ve devir düşer
+  if (t < 1) return [0.18, 0];
+  const S = [1, 2.6, 4.4, 6.0, 7.4];
+  for (let i = 0; i < 4; i++) if (t < S[i + 1]) {
+    const u = t - S[i], d = S[i + 1] - S[i];
+    if (i > 0 && u < 0.2) return [0.97 - (0.97 - 0.62) * Math.min(1, u / 0.12), 0];
+    return [(i ? 0.62 : 0.45) + (0.97 - (i ? 0.62 : 0.45)) * Math.min(1, u / (d - 0.05)), 1];
+  }
+  return [Math.max(0.3, 0.97 - (t - 7.4) * 0.45), 0];
+}
+async function renderDrive(kind) {
+  const sr = 44100, len = 10, oc = new OfflineAudioContext(1, sr * len, sr);
+  const E = Object.create(AudioEngine.prototype);
+  Object.assign(E, { ctx: oc, loops: {}, rpmPrev: 0, load: 0, engineNode: null, _engOptsT: 0, listener: { x: 0, z: 0 } });
+  E.sfx = oc.createGain(); E.sfx.connect(oc.destination); E.reverb = oc.createGain(); E.reverb.gain.value = 0; E.reverb.connect(oc.destination);
+  E.noiseBuf = E.makeNoise(2); E.brownBuf = E.makeBrown(3);
+  if (E._driveBankHook) E._driveBankHook(kind);
+  const o = { kind, gear: 1, throttle: 0, speed: 0, surface: 'concrete' };
+  let ev = 0;
+  const step = (t) => {
+    const [r, th] = driveAt(t);
+    while (ev < DRIVE_EV.length && t >= DRIVE_EV[ev][0]) {
+      const e = DRIVE_EV[ev++][1];
+      if (e === 'up') { o.gear++; E.gearShift(true, kind); if (kind === 'sport') E.exhaustPops('sport', 0.6); }
+      else if (e === 'down') { o.gear--; E.gearShift(false, kind); }
+      else { E.turbo(0.6); if (kind === 'sport') E.exhaustPops('sport', 1); }
+    }
+    o.throttle = th; o.speed = 3 + t * 4;
+    E.setEngine(true, 0.15 + r * 1.05, 0.2, undefined, o);
+  };
+  step(0);
+  for (let t = 1 / 60; t < len; t += 1 / 60) { const tt = t; oc.suspend(tt).then(() => { step(tt); oc.resume(); }); }
+  const r = await oc.startRendering();
+  return { chans: [r.getChannelData(0)], sr };
+}
+for (const k of ['car', 'sport']) addRender('drive_' + k, () => renderDrive(k));
