@@ -108,6 +108,23 @@ export class Player extends Actor {
 
   mantle(dx, dz) { return tryMantle(this, dx, dz); }
   // [B5] zıplamanın itiş anı (uzun: koşu atlaması)
+  // [VL] Düşme hasarı yükseklik eğrisiyle (eskisi iniş hızına göre (v-14)*8: 8 m 32, terastan korkuluk üstünden 9-10 m 43-50,
+  // yarı canda balkon öldürüyordu; 5 katlı çatı 16,6 m yalnız 96 hasar, ölüm yok). Eğri (h = düşüş yüksekliği, m):
+  //   h ≤ 4 hasarsız · 4-10 hafif, asla öldürmez (en çok 25; sendeleme, 6 m üstü koşarken öne takla) — villa terası 8,1 m + zıplama ≈ 9,2 m
+  //   10-15 ağır (25 → 90, yere savrulur) · ≥ 15 (çok katlı çatı) ölüm. Suya düşüş yüzme koduna kalır (hasar yok).
+  // h, ışınlanma/araçtan inişte yanlış tepe sayılmasın diye iniş hızıyla da sınırlanır (v²/2g + 1 m).
+  fallLand(h) {
+    if (!(h > 4)) return;
+    let dmg = h <= 10 ? (h - 4) * (25 / 6) : h < 15 ? 25 + (h - 10) * 13 : 1000;
+    if (h <= 10) dmg = Math.min(dmg, this.hp - 1); // hafif düşüş öldürmez
+    this.lastFall = { h: +h.toFixed(2), dmg: Math.round(dmg) };
+    if (dmg > 0) this.takeDamage(dmg, null, 'fall');
+    if (this.dead) return;
+    this.landSlow = Math.max(this.landSlow || 0, h <= 10 ? 0.45 : 1.2); this.camDip = Math.min(0.45, 0.08 + h * 0.03);
+    const sp = Math.hypot(this.vx, this.vz);
+    if (h > 10) this.knockdown(this.vx || 0.01, this.vz || 0, 1.6);
+    else if (h > 6 && sp > 2.5 && this.rollT <= 0) { this.rollT = 0.001; this.rollDir = { x: this.vx / sp, z: this.vz / sp }; this.heading = Math.atan2(this.rollDir.x, this.rollDir.z); }
+  }
   launchJump(long) {
     this.vy = long ? 5.9 : 6.4; this.grounded = false; this.coyote = 0;
     if (long) { this.vx *= 1.12; this.vz *= 1.12; }
@@ -309,12 +326,14 @@ export class Player extends Actor {
         this.model.prepK = 1 - Math.max(0, this.jumpPrep) / 0.08;
         if (this.jumpPrep <= 0) { this.jumpPrep = 0; this.model.prepK = 0; if (this.grounded && !down) this.launchJump(false); }
       }
+      // [VL] düşüş tepesi (yerden kalkınca en yüksek nokta): hasar yüksekliğe göre
+      if ((this.grounded && this.vy > -2) || !(this.fallTop >= this.pos.y)) this.fallTop = this.pos.y;
       this.vy -= 20 * dt;
       this.pos.y += this.vy * dt;
       const r = g.physics.resolveCircle(this.pos, this.radius, this.pos.y);
       if (this.pos.y <= r.support) {
         if (!this.grounded && this.vy < -7) { this.landSlow = Math.min(0.35, -this.vy * 0.02); this.camDip = Math.min(0.3, -this.vy * 0.018); g.audio.step(this.pos.x, this.pos.z); }
-        if (this.vy < -14) this.takeDamage((-this.vy - 14) * 8, null, 'fall');
+        if (this.vy < -8) this.fallLand(Math.min(this.fallTop - r.support, this.vy * this.vy / 40 + 1));
         this.pos.y = r.support; this.vy = 0; this.grounded = true;
       } else this.grounded = this.pos.y - r.support < 0.05;
       // ayak sesi
