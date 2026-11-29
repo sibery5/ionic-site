@@ -37,3 +37,8 @@ Kareler: `docs/galeri/t-*.jpg`.
 
 ## Yapılmayanlar / öneri konumları (5–6. öncelik)
 Dolmabahçe (var olan), Ortaköy, Rumeli Hisarı, İstiklal/Taksim, Balat/Fener, Pierre Loti, Adalar: yerleri `plots.js`'te `harita: false`.
+
+## Test (bu tur, `quality: low`)
+- `landmark-steps.js`: Topkapı kapısı açık 24/24 m, sur dolu (4 m'de isabet), Bab-üs Saade geçidi açık; Kapalıçarşı ana cadde 85,8 m / ara cadde 71,7 m boydan boya açık;
+  Sultanahmet avlu kapısı 30 m açık; Galata sokağından kuleye 30,8 m; minare taşması 0. Not: Kapalıçarşı doğu kapısının önündeki kaldırımda telefon kulübesi (Ş eşyası) var.
+- smoke geçti; collision OK (24.241 örnek, eksik 0); bridge 2/2 OK; freeze FZ=crash: p95 17 / 3,4 ms, en büyük kalemler npcs/audio (simge yapılarla ilgisiz).

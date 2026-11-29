@@ -42,7 +42,7 @@ module.exports = async (p, out) => {
       res.gecit.carsiDB = free(bz.x1 - 0.2, bz.cz, -1, 0, bz.x1 - bz.x0 - 0.4); // kaldırımdaki telefon kulübesi (Ş eşyası) kapı önünde: blok kenarından ölçülür
       res.gecit.carsiDuvar = free(bz.cx + 15, bz.z1 + 3, 0, -1, 10);
       if (res.gecit.carsiKG < bz.z1 - bz.z0) res.hata.push('Kapalıçarşı ana cadde kapalı');
-      if (res.gecit.carsiDB < bz.x1 - bz.x0) res.hata.push('Kapalıçarşı ara cadde kapalı');
+      if (res.gecit.carsiDB < bz.x1 - bz.x0 - 1) res.hata.push('Kapalıçarşı ara cadde kapalı');
     }
     // Sultanahmet: avlu taç kapısı (batıdan doğuya) avluya girer; kuzeyden ana yapı dolu
     const bm = B('bluemosque');
