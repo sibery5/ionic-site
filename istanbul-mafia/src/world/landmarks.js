@@ -11,6 +11,8 @@ import { pbrMaterial, nightGlowMaterial } from './shaders.js';
 import { buildGalata } from './landmarks/galata.js';
 import { buildKizKulesi } from './landmarks/kizkulesi.js';
 import { buildAyasofya } from './landmarks/ayasofya.js';
+import { buildTopkapi } from './landmarks/topkapi.js';
+import { buildKapalicarsi } from './landmarks/kapalicarsi.js';
 export { GALATA } from './landmarks/galata.js';
 import { M, SM, MM, LEAD, WIN, GOLD, mergeByMaterial, add, archGeo, place, windowRow, ribDome, drum, semiDome, minaret } from './landmarks/common.js';
 
@@ -271,6 +273,7 @@ export function buildLandmark(type, b, cols) {
       return g;
     }
     case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
+    case 'topkapi': buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/topkapi.js
     case 'taksim': {
       add(g, new THREE.BoxGeometry(W, 0.12, D), SM('taksimFloor', '#b0a796', 0.05), cx, 0.06, cz, false);
       // Cumhuriyet Anıtı (soyut)
@@ -316,27 +319,7 @@ export function buildLandmark(type, b, cols) {
       });
       break;
     case 'ayasofya': buildAyasofya(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/ayasofya.js (+ Yerebatan köşkü)
-    case 'bazaar': {
-      // Kapalıçarşı: kubbeli uzun çarşı
-      const bw = W * 0.9, bd = D * 0.75;
-      const wall = SM('bzWall', '#d2b48c', 0.25);
-      add(g, new THREE.BoxGeometry(bw, 8, bd), wall, cx, 4, cz);
-      cols.add(cx - bw / 2, cz - bd / 2, cx + bw / 2, cz + bd / 2, 0, 8, b);
-      const nx = Math.floor(bw / 8), nz = Math.floor(bd / 8);
-      const domes = [];
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) domes.push([cx - bw / 2 + (i + 0.5) * (bw / nx), cz - bd / 2 + (j + 0.5) * (bd / nz)]);
-      const dg = new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-      const im = new THREE.InstancedMesh(dg, lead, domes.length);
-      const m = new THREE.Matrix4();
-      domes.forEach(([x, z], i) => { m.makeTranslation(x, 8, z); im.setMatrixAt(i, m); });
-      im.castShadow = true;
-      g.add(im);
-      windowRow(g, cx, cz, bd / 2, 1, 1.2, Math.floor(bw / 5), 1.2, 2.4, true);
-      add(g, new THREE.BoxGeometry(8, 10, 2), MM('bzGate'), cx, 5, cz + bd / 2 + 0.5);
-      place(g, archGeo(3.2, 5, 0.3), M('mdoor', { color: 0x3a2412 }), cx, 0, cz + bd / 2 + 1.6, Math.PI / 2);
-      landmarkDoors.push({ x: cx, z: cz + bd / 2 + 2.6, type: 'bazaar', name: 'Kapalıçarşı' });
-      break;
-    }
+    case 'bazaar': buildKapalicarsi(g, cols, b, landmarkDoors); break; // [T] landmarks/kapalicarsi.js (içi yürünebilir)
     case 'dolmabahce': {
       // saray Boğaz kıyısı boyunca (z ekseni) uzanır, cephesi suya (+x) bakar
       const sub = new THREE.Group();

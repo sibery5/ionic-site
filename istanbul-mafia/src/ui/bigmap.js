@@ -22,7 +22,7 @@ const COL = {
   park: '#56733f', zone: '#958f82', military: '#6f6e52', landmark: '#b9ae98',
   road: '#4a4b4e', main: '#3d3e42', mainLine: '#e0c56a', walk: '#b3ac9e', bridge: '#c9c3b6', pier: '#7d7566',
 };
-const LM_NAMES = { galata: 'Galata Kulesi', taksim: 'Taksim', bluemosque: 'Sultanahmet', ayasofya: 'Ayasofya', bazaar: 'Kapalıçarşı', suleymaniye: 'Süleymaniye', dolmabahce: 'Dolmabahçe', haydarpasa: 'Haydarpaşa', mihrimah: 'Mihrimah Sultan', stadium: 'Stadyum' };
+const LM_NAMES = { galata: 'Galata Kulesi', taksim: 'Taksim', bluemosque: 'Sultanahmet', ayasofya: 'Ayasofya', bazaar: 'Kapalıçarşı', suleymaniye: 'Süleymaniye', dolmabahce: 'Dolmabahçe', haydarpasa: 'Haydarpaşa', mihrimah: 'Mihrimah Sultan', stadium: 'Stadyum', topkapi: 'Topkapı Sarayı' }; // [T] topkapi
 // [A1] lejant kategorileri (sağdaki liste; tıklayınca haritada gizlenir/gösterilir, seçim kalıcı)
 const CATS = [
   ['gorev', 'Görevler', 'pin_reis', '#d4af37'], ['dukkan', 'Dükkânlar', 'pin_clothes', '#ff8ad8'], ['tamirci', 'Tamirci', 'pin_garage', '#ffcc00'],
