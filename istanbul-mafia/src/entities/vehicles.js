@@ -853,6 +853,7 @@ function innerTrim(shell, S) {
 
 function buildGenericBody(B, S) {
   const { L, W, H, cl } = S;
+  const Hr = S.Hc || H; // [AR] kamyon: tavan kabin yüksekliğinde (eskiden kasa yüksekliğinde H: kabin tavansız, direkler havada)
   // --- alt gövde kabuğu (çamurluk kavisleriyle) + koyu alt taban ---
   const arches = S.arches.map((z) => ({ z, r: S.archR, y: S.archY })).sort((a, b) => a.z - b.z);
   const shell = bodyShell(S), closedCab = !S.open && S.st !== 'truck';
@@ -878,7 +879,7 @@ function buildGenericBody(B, S) {
   // [araç] Tavan ve direkler. Eski tavan kalın bir levha, direkler gövdeden taşan kare kirişti. Şimdi: tavan, ön/arka cam
   // üst kenarından başlayıp bombeli ve kenarları yuvarlanan ızgara yüzey (altında koyu tavan döşemesi); direkler cam
   // düzlemine yatık ince şeritler (B direği parlak siyah). Cam kenarlarında koyu bant (serigrafi) ayrı şerittir.
-  const yG1 = H - cab.roofR * 0.6 - 0.05; // yan cam üst kenarı
+  const yG1 = Hr - cab.roofR * 0.6 - 0.05; // yan cam üst kenarı
   const lineZ = (a, c, y) => a[0] + (c[0] - a[0]) * ((y - a[1]) / (c[1] - a[1]));
   const wsTop = (y) => lineZ([ws[0], b], rf, y), rwTop = (y) => lineZ([rw[0], b], rr, y);
   const strip = (zA, zB, ya, yb, off, n = 6) => {
@@ -906,12 +907,12 @@ function buildGenericBody(B, S) {
       const end = j === 0 || j === zs.length - 1;
       for (let i = 0; i <= NX; i++) {
         const u = (i / NX) * 2 - 1, au = Math.abs(u);
-        const hwr = S.hw(H - 0.02, z) - 0.004, hwe = S.hw(yG1, z) + 0.004;
+        const hwr = S.hw(Hr - 0.02, z) - 0.004, hwe = S.hw(yG1, z) + 0.004;
         // kenar yuvarlanması: |u| 0.82'den sonra yan cam üst kenarına iner
         const e = Math.max(0, (au - 0.82) / 0.18), x = Math.sign(u) * (au <= 0.82 ? au / 0.82 * (hwr - 0.05) : hwr - 0.05 + (hwe - hwr + 0.05) * Math.sin(e * Math.PI / 2));
-        let y = H + 0.015 - 0.035 * u * u;
+        let y = Hr + 0.015 - 0.035 * u * u;
         if (au > 0.82) y = y - (y - yG1 + 0.01) * (1 - Math.cos(e * Math.PI / 2));
-        if (end) y = Math.min(y, yG1 - 0.01 + (H - yG1) * 0.15 * (1 - u * u));
+        if (end) y = Math.min(y, yG1 - 0.01 + (Hr - yG1) * 0.15 * (1 - u * u));
         pos.push(x, y, z); pos2.push(x * 0.97, y - 0.025, z);
       }
     });
@@ -989,7 +990,7 @@ function buildGenericBody(B, S) {
   if (S.windshield) B.gl(pane(ws, rf, pw * 0.9, 0.004), 'g_ws');
   if (S.rearGlass && !open) B.gl(pane(rw, rr, pw * 1.1, 0.004), 'g_rear');
   // yan camlar (pencere başına etiket: g_L0, g_R0 ...)
-  const y0 = b + 0.035, y1 = H - cab.roofR * 0.6 - 0.05;
+  const y0 = b + 0.035, y1 = Hr - cab.roofR * 0.6 - 0.05;
   const trap = [[edgeAt([ws[0], b], rf, y0) - pw * 0.9, y0], [edgeAt([ws[0], b], rf, y1) - pw * 0.9, y1], [edgeAt([rw[0], b], rr, y1) + pw * 1.2, y1], [edgeAt([rw[0], b], rr, y0) + pw * 1.2, y0]];
   if (!open) S.windows.forEach(([zHi, zLo], wi) => {
     const poly = clipZ(trap, zLo, zHi);
