@@ -312,3 +312,20 @@ export function pozOlc(id) {
   for (const b of mesh.skeleton.bones) if (/^(head|hips|knL|knR|anL|anR|wrL|wrR|shL|shR|chest)$/.test(b.name)) { b.getWorldPosition(v); out[b.name] = v.toArray().map((x) => +x.toFixed(3)); }
   return out;
 }
+
+// [T] Simge yapılar: yapi:<tip> bugünkü harita bloğunda kurulur, stüdyoda merkeze alınır.
+// yapi:<tip>-cekirdek → çevre (evler, bahçe) gizli, yalnız ana yapı. Üçgen: bilgi() çıktısı.
+import { CityMap } from '../world/map.js';
+import { buildLandmark, landmarkTrees, landmarkDoors } from '../world/landmarks.js';
+let _cmap = null;
+const nullCols = { boxes: [], add() {}, addCircle() {} };
+function yapi(type, cekirdek) {
+  return () => {
+    _cmap = _cmap || new CityMap(1453);
+    const b = _cmap.landmarkBlocks.find((q) => q.landmark === type) || { cx: 0, cz: 0, x0: -40, x1: 40, z0: -40, z1: 40 };
+    const g = buildLandmark(type, b, nullCols); landmarkTrees.length = 0; landmarkDoors.length = 0;
+    if (cekirdek) g.children.filter((m) => m.userData.flag || m.userData.cevre).forEach((m) => { m.visible = false; });
+    const w = new THREE.Group(); g.position.set(-b.cx, 0, -b.cz); w.add(g); return w;
+  };
+}
+for (const t of ['galata', 'ayasofya', 'bluemosque', 'topkapi', 'bazaar', 'suleymaniye', 'dolmabahce', 'kizkulesi']) { CAT['yapi:' + t] = yapi(t, false); CAT['yapi:' + t + '-cekirdek'] = yapi(t, true); }
