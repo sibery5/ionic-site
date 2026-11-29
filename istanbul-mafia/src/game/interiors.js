@@ -10,7 +10,7 @@ import { GANGS } from './economy.js';
 import { buildBakkal, buildMarket, buildKafe, decorateGunShop } from './shop_interiors.js'; // [şehir]
 import { buildMall } from './mall.js'; // [şehir]
 import { buildApartment, safehouseSeats } from './home_interior.js'; // [şehir]
-import { captureOutside, stepOutside, windowMaterial } from './outside_view.js'; // [V2]
+import { windowMaterial, bindLiveOutside, installLiveOutside, liveOutsideTick, liveWindowMats } from './outside_view.js'; // [V2] [YP]
 import { Kit } from './interior_kit.js'; // [şehir]
 
 const NAMES = {
@@ -69,18 +69,17 @@ export class Interiors {
       npcGroup: new THREE.Group(), pickupGroup: new THREE.Group(), name: placeName(type, b), peaceful: false, persist: !!b.persist,
     };
     scene.add(ctx.npcGroup); scene.add(ctx.pickupGroup);
-    // [V2] camlardan dışarısı: şehir henüz kapının önündeki hâliyle duruyorken bina içinden küp görüntü (outside_view.js)
-    // [V3] canlı iç mekân (b.live, villa): küp yok — şehir aynı karede dünya kamerasıyla arkaya çizilir (villa.js liveRender)
-    if (!b.live) {
-      const dn = b.door || { nx: 0, nz: 1 };
-      let at = b.view;
-      if (!at && b.x0 !== undefined) { const h = b.h || 6; at = { x: (b.x0 + b.x1) / 2, y: Math.max(1.8, Math.min(h * 0.35, h - 1)), z: (b.z0 + b.z1) / 2 }; }
-      if (!at) at = { x: door.x - (dn.nx || 0) * 3, y: 2, z: door.z - (dn.nz || 0) * 3 };
-      ctx.outside = captureOutside(g, at, Math.atan2(dn.nx || 0, dn.nz === undefined ? 1 : dn.nz));
-    }
+    // [YP] camlardan dışarısı: villadaki gibi canlı şehir (outside_view.js bindLiveOutside). İç mekân yerel çerçevesi binanın
+    // kapı cephesine bağlanır; çizimde şehir aynı kameranın dünya karşılığıyla arkaya çizilir. Küp yakalama yok (ilk giriş işi yok).
+    // Şehir dışı yapılar (askeri üs, simgeler) da kapı kaydıyla bağlanır; b.live (villa) kendi [V3] kancasını kullanır.
+    if (!b.live) { ctx.liveOut = true; installLiveOutside(g); }
     const builder = b.build || BUILDERS[type] || BUILDERS.apartment; // [villa] binanın kendi iç mekân kurucusu
     ctx.spawn = builder.call(this, ctx) || { x: 0, z: ctx.d / 2 - 1.6 };
-    if (!b.live) { const u = ctx.update; ctx.update = (dt, t) => { stepOutside(); if (u) u(dt, t); }; } // [V2] dış görüntünün kalan yüzleri
+    if (!b.live) {
+      bindLiveOutside(ctx, door);
+      scene.background = null; // renkli arka plan çizimde ekranı temizler (three: forceClear) — arkadaki şehri silmesin
+      const u = ctx.update; ctx.update = (dt, t) => { liveOutsideTick(g, ctx, dt); if (u) u(dt, t); }; // pencereden görünen trafik/tekne canlı
+    }
     if (b.persist) b._ctx = ctx;
     return ctx;
   }
@@ -143,7 +142,7 @@ export class Interiors {
     for (const sx of [-1.05, 1.05]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.1), sconce); a.position.set(sx, 2.15, d / 2 - 0.06); s.add(a); }
     const dl = new THREE.PointLight(0xffdcae, 5, 7, 1.6); dl.position.set(0, 2.6, d / 2 - 1.2); s.add(dl);
     // [V2] kapı duvarında iki pencere (sokağa bakar): dış görüntü küpünü gösterir
-    if (ctx.outside && !ctx.noWindows && w >= 6) this.windows(ctx, [[-w / 4 - 0.4, Math.min(2.2, w / 4)], [w / 4 + 0.4, Math.min(2.2, w / 4)]], d / 2, Math.PI, Math.min(1.0, h - 2.2), Math.min(1.5, h - 1.6));
+    if ((ctx.outside || ctx.liveOut) && !ctx.noWindows && w >= 6) this.windows(ctx, [[-w / 4 - 0.4, Math.min(2.2, w / 4)], [w / 4 + 0.4, Math.min(2.2, w / 4)]], d / 2, Math.PI, Math.min(1.0, h - 2.2), Math.min(1.5, h - 1.6));
     // çıkış kapısı
     const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.3, 0.08), new THREE.MeshStandardMaterial({ color: 0x4a2c1a }));
     door.position.set(0, 1.15, d / 2 - 0.05); s.add(door);
@@ -154,11 +153,16 @@ export class Interiors {
   // [V2] Duvar penceresi: list = [[merkez (duvar boyunca), genişlik]], wz duvar düzlemi (z), rotY cam yüzünün dönüşü,
   // y0 denizlik yüksekliği, wh pencere yüksekliği. Cam düzlemi dış görüntüyü (ctx.outside) bakış yönüyle örnekler.
   windows(ctx, list, wz, rotY, y0, wh) {
-    const s = ctx.scene, mat = ctx.winMat || (ctx.winMat = windowMaterial(ctx.outside));
+    const live = ctx.liveOut ? liveWindowMats() : null; // [YP] canlı: derinlik maskesi + hafif cam tonu (gerçek şehir görünür)
+    const s = ctx.scene, mat = live ? live.mask : ctx.winMat || (ctx.winMat = windowMaterial(ctx.outside));
     const frame = ctx.winFrame || (ctx.winFrame = new THREE.MeshStandardMaterial({ color: 0xf0ece4, roughness: 0.6 }));
     const sg = Math.sign(wz) || 1, iz = wz - sg * 0.012;
     for (const [cx, ww] of list) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), mat); pane.position.set(cx, y0 + wh / 2, iz); pane.rotation.y = rotY; s.add(pane);
+      if (live) {
+        pane.renderOrder = -10; // duvar kutusundan önce: cam alanında duvar derinlik testinden elenir
+        const tint = new THREE.Mesh(pane.geometry, live.tint); tint.position.set(cx, y0 + wh / 2, iz - sg * 0.004); tint.rotation.y = rotY; tint.renderOrder = 10; s.add(tint);
+      }
       for (const [bw, bh, x, y] of [[ww + 0.16, 0.08, cx, y0 - 0.04], [ww + 0.16, 0.08, cx, y0 + wh + 0.04], [0.08, wh, cx - ww / 2 - 0.04, y0 + wh / 2], [0.08, wh, cx + ww / 2 + 0.04, y0 + wh / 2], [0.05, wh, cx, y0 + wh / 2], [ww, 0.05, cx, y0 + wh * 0.62]]) {
         const f = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.06), frame); f.position.set(x, y, iz - sg * 0.02); s.add(f);
       }

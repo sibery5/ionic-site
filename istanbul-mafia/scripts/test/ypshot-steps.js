@@ -12,7 +12,7 @@ module.exports = async (p, out) => {
     pl.god = true; g.vehicles.spawnT = 1e9;
     const [kind, a1, a2] = which.split(':');
     let look = null, info = {};
-    const hideUI = () => { g.ui.closeAll(); for (const e of document.body.children) if (!e.contains(g.renderer.domElement)) e.style.visibility = 'hidden'; };
+    const hideUI = () => { g.ui.closeAll(); const cv = g.renderer.domElement; for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.visibility = 'hidden'; };
     const free = (cx, cy, cz, tx, ty, tz) => () => { g.camera.position.set(cx, cy, cz); g.camera.lookAt(tx, ty, tz); g.camera.updateMatrixWorld(); };
     if (kind === 'sokak') {
       // birinci kat balkonu olan, tenteli dükkânın yakınındaki cephe: balkon örneğinden cephe yönü (matris z ekseni)
@@ -36,7 +36,7 @@ module.exports = async (p, out) => {
       sim(1);
       // iç kamera: odanın arka yarısından kapı duvarındaki camlara bakış (yerel çerçeve)
       const d = ctx.d || 10, w = ctx.w || 10;
-      look = free(-w * 0.12, 1.65, -d * 0.1, w / 4 + 0.4, 1.6, d / 2);
+      look = free(w / 4 - 1.2, 1.65, d / 2 - 4.2, w / 4 + 0.6, 1.75, d / 2);
       info.tip = a1; info.live = !!ctx.liveOut; info.w = w; info.d = d;
     } else if (kind === 'lm') {
       const blk = g.map.landmarkBlocks.find((b) => b.landmark === a1) || g.map.landmarkBlocks[0];
