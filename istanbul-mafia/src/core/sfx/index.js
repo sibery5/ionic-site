@@ -40,6 +40,8 @@ export function installSfx(AudioEngine) {
       if (this.glassPrewarm) this._prewarm.push(...this.glassPrewarm()); // [B1] cam/et bankaları
       this._prewarm.push(...enginePrewarm(this.ctx)); // [donma] motor döngü bankaları
       this._prewarm.push(...engineSfxPrewarm(this)); // [deniz] D7: vites kesmesi, egzoz patlaması, turbo
+      // [Son] yankı tamponları (oda/tünel): ilk iç mekân girişinde setSpace eşzamanlı sentezliyordu (~31 ms, villaenter ilk giriş karesi)
+      for (const kind of ['room', 'tunnel']) this._prewarm.push(() => { const IR = this._irs || (this._irs = {}); if (!IR[kind]) IR[kind] = toBuffer(this.ctx, makeIR(this.ctx.sampleRate, kind, 7)); });
       this._prewarmStep();
       // bekçi: oyun güncellemesi durunca (menü/duraklatma) sirenleri sustur
       setInterval(() => { if (this.ctx && this.ctx.currentTime - this.lastUpdate > 0.5) stopAllSirens(this); }, 500);

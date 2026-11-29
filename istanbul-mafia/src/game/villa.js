@@ -9,6 +9,7 @@ import { RNG } from '../core/util.js';
 import { randomLook } from '../entities/character.js';
 import { buildVillaInterior } from './villa_interior.js'; // [V2]
 import { VillaGlass } from './villa_glass.js'; // [V3]
+import { setMHDefer } from '../entities/charMH.js'; // [Son] korumaların gerçek gövdesi yükleme ekranında
 import { gateMotor } from '../core/sfx/world.js'; // [V3]
 import { prerenderLines } from '../core/sfx/announce.js'; // [V3]
 
@@ -96,7 +97,9 @@ export class VillaGame {
       // içerideki korumalar da (gövde, giysi, tabanca malzemeleri iç mekân ışıklarıyla) derlensin: geçici kur, derle, kaldır.
       // Görünüşleri sabit (insideLooks) → girişte kurulan yeni gövdeler aynı gölgelendiricileri kullanır.
       this.insideLooks = [this.guardLook(), this.guardLook()];
-      g.npcs.stash(ctx.npcGroup); this.spawnInsideGuards(ctx);
+      // gövdeler ertelenmeden (geçici şekil değil) kurulur: ertelenirse ilk girişte ilk iki karede model.animate gerçek gövdeyi
+      // kurar (koruma başına ~26 ms; villaenter ilk giriş en kötü kare 67 ms'nin yarısı)
+      setMHDefer(false); try { g.npcs.stash(ctx.npcGroup); this.spawnInsideGuards(ctx); } finally { setMHDefer(true); }
       g.renderer.compile(ctx.scene, g.camera);
       // gerçek ilk kareyi taklit et: iç mekân + arkadaki şehir (bina gövdesi gizli) dört yöne ve teras katından, çok küçük çözünürlükte
       // çizilir. Ölçüm: yalnız compile ile ilk girişte hâlâ 24 yeni gölgelendirici (şehrin binanın arkasında kalan malzemeleri) derleniyordu.
