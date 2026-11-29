@@ -145,6 +145,27 @@ export const STREET_PROP_OPTS = {
   manhole: { radius: 110 }, grate: { radius: 90 },
 };
 
+// [şehir] Ş1: viyadük/tünel/üst geçit ayak izindeki zemin eşyası, yerleşimden SONRA çıkarılır (rastgele sayı dizisi —
+// dolayısıyla şehrin geri kalanındaki her eşyanın yeri — aynı kalır): örnekler, çarpışma kutuları, ışıklar, haleler, teller, panolar.
+const STRIP_TAGS = new Set(['lamp', 'bin', 'bench', 'hydrant', 'scooter', 'busstop', 'busstopRoof', 'simit', 'phone', 'news', 'billboard', 'bollard', 'pole', 'trampole', 'kiosk']);
+function stripBlocked(city, halos, wires) {
+  for (const k of Object.keys(STREET_PROP_DEFS)) {
+    const P = city.props[k]; if (!P || !P.items) continue;
+    P.items = P.items.filter((it) => it.e[13] > 1 || !propBlocked(it.x, it.z));
+  }
+  const cols = city.physics.city, gone = [];
+  for (const b of cols.boxes) if (STRIP_TAGS.has(b.tag) && b.y0 < 1 && propBlocked((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) gone.push(b);
+  for (const b of gone) cols.remove(b);
+  city.lightSources = city.lightSources.filter((L) => !propBlocked(L.x, L.z));
+  const keep = (arr, n, ok) => { const out = []; for (let i = 0; i < arr.length; i += n) if (ok(i)) for (let j = 0; j < n; j++) out.push(arr[i + j]); arr.length = 0; arr.push(...out); };
+  keep(halos, 3, (i) => !propBlocked(halos[i], halos[i + 2]));
+  keep(wires, 6, (i) => !propBlocked(wires[i], wires[i + 2]) && !propBlocked(wires[i + 3], wires[i + 5]));
+  if (city.ads && city.ads.buckets) for (const b of city.ads.buckets.values()) {
+    const idx = []; b.m.forEach((e, i) => { if (!(e[13] < 12 && propBlocked(e[12], e[14]))) idx.push(i); });
+    b.m = idx.map((i) => b.m[i]); b.c = idx.map((i) => b.c[i]); for (const n in b.a) b.a[n] = idx.map((i) => b.a[n][i]);
+  }
+}
+
 export function buildStreetProps(city) {
   const { map, physics } = city;
   const cols = physics.city;
@@ -172,7 +193,7 @@ export function buildStreetProps(city) {
         if (rd.bridge && side === 1 && ((t / 26) | 0) % 2) continue;
         const off = side * (hw + (rd.bridge ? -0.6 : 0.7));
         const [x, z] = at(t, off);
-        if (!isLand(x, z) || propBlocked(x, z)) continue; // [şehir] viyadük/tünel/üst geçit altında lamba yok
+        if (!isLand(x, z)) continue;
         const rot = horiz ? (side > 0 ? 0 : Math.PI) : (side > 0 ? -Math.PI / 2 : Math.PI / 2);
         lamps.push([x, z, rot]);
         const classic = historic && !rd.bridge;
@@ -196,7 +217,7 @@ export function buildStreetProps(city) {
       for (let t = hw + 14; t < len - hw - 12; t += r.float(7, 15)) {
         if (((t - hw - 10) % 26 + 26) % 26 < 2.5) continue; // lambaya çok yakın
         const [x, z] = at(t, curb);
-        if (!isLand(x, z) || nearDoor(x, z, 2.6) || propBlocked(x, z)) continue; // [şehir]
+        if (!isLand(x, z) || nearDoor(x, z, 2.6)) continue;
         const k = r.next();
         const rot = faceRot(-side);
         if (main && k < 0.045) {
@@ -245,7 +266,7 @@ export function buildStreetProps(city) {
     // köşe babaları
     for (const tt of [hw + 3.5, len - hw - 3.5]) for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
       const [x, z] = at(tt + (tt < len / 2 ? k * 1.4 : -k * 1.4), side * (hw + 0.35));
-      if (!isLand(x, z) || inBridge(x, z) || propBlocked(x, z)) continue; // köprü rampasında tabliyeye gömülmesin
+      if (!isLand(x, z) || inBridge(x, z)) continue; // köprü rampasında tabliyeye gömülmesin
       P.bollard.addTRS(x, 0.15, z, 0); cols.breakable(cols.addCircle(x, z, 0.09, 0, 1.05, 'bollard'), 'bollard', 40, P.bollard, x, 0.15, z, 0);
     }
     // eski semtlerde ahşap elektrik/telefon direkleri ve telleri
@@ -254,7 +275,7 @@ export function buildStreetProps(city) {
       const side = r.chance(0.5) ? 1 : -1;
       for (let t = hw + 6; t < len - hw - 4; t += 28) {
         const [x, z] = at(t, side * (hw + SIDEWALK - 0.5));
-        if (!isLand(x, z) || nearDoor(x, z, 1.5) || propBlocked(x, z)) { prev = null; continue; } // [şehir]
+        if (!isLand(x, z) || nearDoor(x, z, 1.5)) { prev = null; continue; }
         P.pole.addTRS(x, 0.15, z, horiz ? 0 : Math.PI / 2);
         cols.addCircle(x, z, 0.16, 0, 9.2, 'pole');
         if (prev) for (const o of [-0.75, 0, 0.75]) {
@@ -288,6 +309,7 @@ export function buildStreetProps(city) {
     cols.addLocal(x, z, rot, 0, -0.12, 7.4, 0.3, bl.h, bl.h + 5.4, 'roofboard');
     city.addAd(x, bl.h + 1.5 + 0.0, z + nz * 0.02, rot, r.int(0, AD_COUNT - 1), 7.0, 3.4, 0);
   }
+  stripBlocked(city, halos, wires); // [şehir] Ş1
   // teller
   if (wires.length) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));

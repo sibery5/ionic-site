@@ -13,7 +13,7 @@
 export const HW_DECK = 6.0; // tabliye yol yüzeyi (alt kiriş 1,2 m → altında 4,8 m serbest yükseklik)
 export const HW_W = 20; // tabliye genişliği: 2 × (3 şerit × 3 m) + orta refüj 0,8 + kenar bariyer 2 × 0,6
 export const HW_LANE = 3.0;
-export const HW_RAMP = 8.2; // rampa yarı genişliği: 2 × 2 şerit, yol (16 m) içinde kalır — kaldırım ve bina kapıları açık
+export const HW_RAMP = 8.0; // rampa yarı genişliği: 2 × 2 şerit, yol (16 m) içinde kalır — kaldırım ve bina kapıları açık
 
 // Viyadük ekseni ve kesimleri (x boyunca, z = -450)
 export const E5 = {
