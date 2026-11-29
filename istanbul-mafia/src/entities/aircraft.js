@@ -624,8 +624,8 @@ export class Aircraft extends Vehicle {
     const fwd = this.vx * fx + this.vz * fz, side = this.vx * fz - this.vz * fx; // side > 0: sola
     const kt = 1 - Math.exp(-3.2 * dt);
     // eğim hedefi: tuşla ileri/geri; boşta, giden yöne karşı hafif burun kaldırarak frenler (görsel)
-    const pT = flying ? (thr ? thr * 0.3 : clamp(fwd * 0.006, -0.12, 0.12) * (hs > 1 ? 1 : 0)) : 0;
-    const rT = flying ? (st ? -st * 0.26 : clamp(-side * 0.008, -0.1, 0.1)) : 0;
+    const pT = flying ? (thr ? thr * 0.3 : clamp(-fwd * 0.006, -0.12, 0.12) * (hs > 1 ? 1 : 0)) : 0;
+    const rT = flying ? (st ? -st * 0.26 : clamp(side * 0.008, -0.1, 0.1) * (hs > 1 ? 1 : 0)) : 0;
     this.pitchA += (pT - this.pitchA) * kt;
     this.rollA += (rT - this.rollA) * kt;
     // dönüş: Q/E + fare; ileri hızda yatış dönüşe katkı verir (alışılmış yatışlı dönüş)
@@ -699,7 +699,7 @@ export class Aircraft extends Vehicle {
       q.setFromEuler(_fE.set(-this.gp, this.heading, 0, 'YXZ'));
       N.set(0, 0, 1).applyQuaternion(q);
       V.set(Math.sin(this.heading) * s, 0, Math.cos(this.heading) * s);
-      if (s > vr && this.gp > 0.08) { this.grounded = false; V.copy(N).multiplyScalar(s); this.pos.y += 0.25; this.rate.set(0, 0, 0); }
+      if (s > vr && this.gp > 0.08) { this.grounded = false; this.climbOut = 5; V.copy(N).multiplyScalar(s); this.pos.y += 0.25; this.rate.set(0, 0, 0); }
       this.speedA = s;
     } else {
       // ---- havada ----
@@ -710,9 +710,13 @@ export class Aircraft extends Vehicle {
       // hedef gövde hızları
       let tp = -pitchIn * rot[0] * auth, tr = -rollIn * rot[1] * auth, ty = (live ? this.yawIn || 0 : 0) * rot[2] * auth;
       if (assist || !live) {
+        // yardımlı: A/D yatışı ~75°'de tutar (dönüş), bırakınca kanatlar düzelir; boşta burun ufka (kalkıştan sonra 5 sn hafif tırmanış)
         if (!rollIn) tr = clamp(-bank * 1.9, -rot[1] * 0.55, rot[1] * 0.55);
-        if (!pitchIn && !mp && Math.abs(bank) < 1.2) tp = clamp(climb * 1.1 * Math.cos(bank), -rot[0] * 0.5, rot[0] * 0.5);
+        else tr = clamp((-rollIn * 1.3 - bank) * 3, -rot[1] * auth, rot[1] * auth);
+        const cT = this.climbOut > 0 ? 0.14 : 0;
+        if (!pitchIn && !mp && Math.abs(bank) < 1.2) tp = clamp((climb - cT) * 1.1 * Math.cos(bank), -rot[0] * 0.5, rot[0] * 0.5);
       }
+      this.climbOut = (this.climbOut || 0) - dt;
       const kr = 1 - Math.exp(-7 * dt);
       this.rate.x += (tp - this.rate.x) * kr; this.rate.y += (ty - this.rate.y) * kr; this.rate.z += (tr - this.rate.z) * kr;
       // fare dikeyi: doğrudan açı (yunuslama sınırıyla), her karede tüketilir
@@ -722,7 +726,7 @@ export class Aircraft extends Vehicle {
       _fQ.setFromEuler(_fE.set(this.rate.x * dt - mx, this.rate.y * dt, this.rate.z * dt, 'YXZ'));
       q.multiply(_fQ);
       // koordineli dönüş: yatış dünya dikeyi etrafında çevirir (çekmeden de döner)
-      const turnK = (d.agile ? 0.62 : 0.42) * lift * auth;
+      const turnK = (d.agile ? 0.7 : 0.45) * lift * auth;
       _fQ.setFromAxisAngle(_fY.set(0, 1, 0), -Math.sin(bank) * Math.abs(Math.cos(bank) > 0 ? 1 : 0.3) * turnK * dt);
       q.premultiply(_fQ);
       // stall: hız yönüne doğru burun düşer (rüzgâr gülü)

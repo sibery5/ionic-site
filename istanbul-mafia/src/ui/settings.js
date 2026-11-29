@@ -9,6 +9,7 @@ import { audio } from '../core/audio.js';
 export const SETTINGS_DEFAULTS = {
   preset: 'medium', shadowQuality: 'medium', antialias: true, textureQuality: 'medium', npcDensity: 1, trafficDensity: 1,
   motionBlur: false, hudVisible: true, minimapRotate: true, difficulty: 'normal', language: 'tr', subtitles: true, camShake: true,
+  flightAssist: true, // [UÇ] uçakta boşta kanat/burun düzeltme
   // performans (main.js PerfGovernor + Electron prefs.json okur)
   dynamicRes: true, renderScale: 1, fpsCap: 0, vsync: true, gpu: 'high', ao: true,
   // [A3] dünya: hava (auto = kendiliğinden değişir) ve zamanın akışı; saat oyun kaydındadır (state.time)
@@ -69,6 +70,7 @@ const KEYS = [
   ['W A S D', 'Yürü / Araç sür'], ['Shift', 'Koş'], ['Space', 'Zıpla / El freni'], ['C', 'Çömel / Araç kamerası'], ['Fare', 'Etrafa bak'],
   ['Sağ tık', 'Nişan al'], ['Sol tık', 'Ateş et / Yumruk'], ['R', 'Şarjör değiştir'], ['1-9 / Teker / Q', 'Silah değiştir'], ['F', 'Araca bin / in'],
   ['E', 'Etkileşim'], ['H', 'Korna'], ['N', 'Siren'], ['M', 'Harita'], ['Tab', 'İstatistikler'], ['I', 'Çanta (envanter)'], ['P', 'Telefon'],
+  ['Uçak: W/S · A/D · fare/Space-Ctrl · Q/E · G', 'Gaz · yatış · burun · dümen · iniş takımı'], ['Helikopter: W/S · A/D · Q/E/fare · Space-Shift/Ctrl', 'İleri-geri · yana · dönüş · yüksel/alçal'], // [UÇ]
   ['F5', 'Hızlı kayıt'], ['F9', 'Hızlı yükleme'], ['ESC', 'Duraklat / geri'], ['↑ ↓ ← →', 'Menüde gezin'], ['Enter', 'Menüde seç'],
 ];
 
@@ -92,7 +94,7 @@ const DESC = {
   gpu: 'Çift ekran kartlı bilgisayarlarda hangi kartın kullanılacağı (yeniden başlatınca).',
   motionBlur: 'Yakında.', fov: 'Kameranın görüş açısı.', showFps: 'Ekranın üstünde FPS sayacı.', fullscreen: 'Tam ekran ya da pencere modu.',
   volMaster: 'Tüm seslerin düzeyi.', volSfx: 'Silah, araç ve çevre sesleri.', volMusic: 'Menü ve radyo müziği.', subtitles: 'Diyalog altyazıları.',
-  sensitivity: 'Fare ile kamera dönüş hızı.', invertY: 'Fareyi yukarı itince aşağı bak.', camShake: 'Patlama ve çarpışmalarda kamera sarsıntısı.',
+  sensitivity: 'Fare ile kamera dönüş hızı.', invertY: 'Fareyi yukarı itince aşağı bak.', camShake: 'Patlama ve çarpışmalarda kamera sarsıntısı.', flightAssist: 'Uçakta tuşları bırakınca kanatlar ve burun yavaşça düz uçuşa döner.',
   difficulty: 'Alınan ve verilen hasarı etkiler.', hudVisible: 'Ekran göstergelerini gizle (sinematik çekim için).', minimapRotate: 'Mini harita kamerayla dönsün mü?',
   language: 'Arayüz dili.',
   weatherMode: 'Hava durumunu sabitle ya da kendiliğinden değişsin (Otomatik). Anında uygulanır.',
@@ -246,6 +248,7 @@ export const SettingsMethods = {
         row('Fare hassasiyeti', slider('sensitivity', 0.2, 3, 0.1, (v) => v.toFixed(1)), null, 'sensitivity');
         row('Y eksenini ters çevir', select('invertY', [[false, 'Hayır'], [true, 'Evet']]), null, 'invertY');
         row('Kamera sarsıntısı', onoff('camShake'), null, 'camShake');
+        row('Uçuş yardımı', onoff('flightAssist'), null, 'flightAssist'); // [UÇ]
         section('Tuş atamaları');
         host.insertAdjacentHTML('beforeend', `<div class="keys">${KEYS.map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</div>`);
         host.appendChild(el('p', 'hint', 'Tuş değiştirme yakında. Şimdilik varsayılan düzen kullanılır.'));
