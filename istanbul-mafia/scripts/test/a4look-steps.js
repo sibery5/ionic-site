@@ -32,7 +32,9 @@ module.exports = async (p, out) => {
     let b = null;
     if (gr && gr.visible) { gr.visible = false; const u = gr.userData.update; gr.userData.update = () => {}; b = meas(); gr.userData.update = u; gr.visible = true; }
     inf.autoReset = true; window.__look = look;
-    return { which, pos: [Math.round(cx), Math.round(cz)], grassN: gr ? gr.userData.N : 0, withGrass: a, noGrass: b, expo: +g.renderer.toneMappingExposure.toFixed(2) };
+    // kare süresi (yazılımsal çizicide yalnız göreli karşılaştırma için): 5 çizimin ortalaması
+    g.render(); const t0 = performance.now(); for (let i = 0; i < 5; i++) { look(); g.render(); } const renderMs = Math.round((performance.now() - t0) / 5);
+    return { which, pos: [Math.round(cx), Math.round(cz)], grassN: gr ? gr.userData.N : 0, withGrass: a, noGrass: b, expo: +g.renderer.toneMappingExposure.toFixed(2), renderMs };
   }, which);
   console.log('A4: ' + JSON.stringify(r));
   await p.evaluate(() => { game.loop = () => {}; window.__look(); game.render(); });
