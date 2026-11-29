@@ -213,3 +213,11 @@ Standart böyle yükselir. Hedef: iş başına araç çağrısı ve yeniden iş 
 - **Ayrı sahneli iç mekânda dünyayı göstermenin ucuz yolu:** şehri aynı kamerayla (dünyaya kaydırılmış) çiz, derinliği temizle, iç mekânı üstüne çiz.
   Küp/panorama yok; pencere ve teras gerçekten canlı.
 - **Bekleme döngüsünde geniş `pgrep -f` deseni başka oturumun bekleme kabuğunu yakalayıp sonsuza dek bekletir:** `node [^ ]*(play|atolye)` gibi dar desen kullan.
+
+### Son düzeltme dersleri (3.0 birleşimi)
+- **Kırmızıların yarısı test ya da rastlantıydı:** yorum satırına kaymış `sim(4)`, artık var olmayan `model.gear` alanı, %10 yelekli hedef.
+  Ders: önce testi tek başına iki kez koş; sonuç oynuyorsa rastgele girdiyi (teçhizat, taktik zarı) sabitle ya da oyunda davranışı garantiye al.
+- **Kare kare ölçüm:** sarmalayıcının "en çok" listesi farklı karelerin tepelerini karıştırır; her karenin ayrı toplamını tut (`cur` sözlüğü), en kötü karenin içeriğine bak.
+  Villa girişinde böylece iki eşzamanlı kurulum çıktı: oda yankı tamponu (setSpace) ve ertelenmiş MH gövdesi.
+- **"Son değer" alanı (lastAttacker) karar için güvenilmez:** çatışmada aynı karede başka isabet ezer; karar için kalıcı iz (hitByPlayer) tut.
+- **Merkez testi taşan kutuyu kaçırır:** parsel temizliğinde dikdörtgen örtüşmesine bak (villaya taşan bina galeri aracını kilitliyordu).
