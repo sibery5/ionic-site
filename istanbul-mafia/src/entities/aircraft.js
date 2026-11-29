@@ -297,6 +297,10 @@ export function buildAircraftModel(type, color) {
 }
 
 const _p = { x: 0, z: 0 };
+const _fN = new THREE.Vector3(), _fU = new THREE.Vector3(), _fR = new THREE.Vector3(), _fV = new THREE.Vector3(), _fY = new THREE.Vector3();
+const _cm = new THREE.Matrix4(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _cq3 = new THREE.Quaternion(), _cT = new THREE.Vector3();
+const _cqY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+const _fQ = new THREE.Quaternion(), _fQ2 = new THREE.Quaternion(), _fE = new THREE.Euler();
 const _dir = new THREE.Vector3(), _d2 = new THREE.Vector3(), _o = new THREE.Vector3();
 const GUN_HELI = { name: 'Burun Topu', type: 'rifle', range: 420, dmg: 55, sound: 'ak', flash: 2.5, shell: false };
 const GUN_JET = { name: 'Uçak Topu', type: 'rifle', range: 650, dmg: 60, sound: 'm4', flash: 3, shell: false };
@@ -304,6 +308,8 @@ const ROCKET_HELI = { name: 'Roket', type: 'launcher', dmg: 220, radius: 7 };
 const MISSILE_HELI = { name: 'Güdümlü Füze', type: 'launcher', dmg: 260, radius: 7 };
 // [C2] füze kilidi: hedef nişangâh konisinde LOCK_T sn tutulunca kilit; füze dönüş hızı sınırlı (sert manevrayla kaçılabilir)
 export const LOCK_T = 1.5, LOCK_CONE = 0.9985, LOCK_KEEP = 0.995, LOCK_RANGE = 650, MIS_TURN = 1.7, MIS_SPEED = 75;
+// [UÇ] uçak kilidi: burun konisi ~7° (uçakla nişan almak taretten zordur), 1 sn
+export const JET_CONE = 0.9925, JET_LOCK_T = 1.0;
 const _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lq0 = new THREE.Quaternion();
 // hedefin dünya konumu (araç gövde ortası / hava hedefi) ve hızı
 function lockPos(T, out) { const P = T.pos; out.set(P.x, P.y + (T.r ? 0 : T.kind === 'air' ? 0.5 : 0.8), P.z); return out; }
@@ -321,18 +327,60 @@ export class Aircraft extends Vehicle {
     this.pitchA = 0; this.rollA = 0;
     this.grounded = true;
     this.radius = this.heli ? 2.0 : 2.2;
+    if (!this.heli) this.planeInit();
     const sup = game.physics.resolveCircle({ x, z }, 1, 50, 2, 100).support;
     this.pos.y = Math.max(0, sup);
   }
-  // oyuncu girişi (player.updateDriving içinden çağrılır)
+  // oyuncu girişi (player.updateDriving içinden çağrılır; W/S = controls.throttle, A/D = controls.steer)
+  // [UÇ] tür standardı düzen:
+  //   Helikopter: W/S burun ileri/geri (hız), A/D yalpa (yana kayma, hızda yatışlı dönüş), Q/E ve fare dönüş,
+  //               Space/Shift yüksel, Ctrl/X alçal; tuş bırakılınca kendini düzeltir ve havada asılı kalır.
+  //   Uçak:       W/S gaz (S yerde fren; geri itiş yok), A/D yalpa (roll), fare ↑↓ / Num8-Num5 / Space-Ctrl yunuslama,
+  //               Q/E dümen (yaw), G iniş takımı, Shift art yakıcı; boşta yavaşça düz uçuşa döner (yardımlı mod).
   readInput(input, dt = 1 / 60) {
-    const up = input.down('Space') ? 1 : 0, dn = input.down('ControlLeft') || input.down('ControlRight') || input.down('KeyX') ? 1 : 0;
+    const D = (k) => input.down(k);
+    const up = D('Space') || (this.heli && (D('ShiftLeft') || D('ShiftRight'))) ? 1 : 0;
+    const dn = D('ControlLeft') || D('ControlRight') || D('KeyX') ? 1 : 0;
     this.lift = up - dn;
+    this.yawIn = (D('KeyQ') || D('Numpad4') ? 1 : 0) - (D('KeyE') || D('Numpad6') ? 1 : 0);
+    const s = this.game.settings || {}, pl = this.driver;
+    const sens = 0.0022 * (s.sensitivity || 1);
+    const m = input.mouse;
+    if (this.heli) {
+      // fare yatayı helikopteri çevirir (nişan kamerasında çevirmez: taret serbest bakar)
+      if (!(pl && pl.heliAim)) this.mouseYaw = clamp((this.mouseYaw || 0) - m.dx * sens, -1.2, 1.2);
+    } else {
+      // yunuslama: tuşlar (+1 burun yukarı) ve fare dikeyi (doğrudan açı; yukarı = burun yukarı, "Y ters" ayarı çevirir)
+      this.pitchKey = (up || D('Numpad5') ? 1 : 0) - (dn || D('Numpad8') ? 1 : 0);
+      this.mousePitch = clamp((this.mousePitch || 0) - m.dy * sens * (s.invertY ? -1 : 1), -0.6, 0.6);
+      if (input.hit('KeyG')) this.toggleGear();
+      this.lookYaw = (this.lookYaw || 0) - m.dx * sens; // uçakta fare yatayı yalnız bakış (bırakınca geri döner)
+      if (Math.abs(m.dx) > 0) this.lookIdle = 0;
+    }
     this.controls.handbrake = false;
-    this.ab = !this.heli && !!this.def.ab && input.down('ShiftLeft') && this.throttleLv > 0.85;
+    this.ab = !this.heli && !!this.def.ab && (D('ShiftLeft') || D('ShiftRight')) && this.throttleLv > 0.85;
+    this.flightHint();
     if (this.def.armed && !this.destroyed) this.weapons(input, dt);
   }
-  // Silahlar: sol tık top/makineli (helikopterde kamera yönüne döner burun topu), Q roket/füze
+  // [UÇ] iniş takımı: yalnız havada toplanır (yerde açık kalır)
+  toggleGear() {
+    if (this.grounded && this.gear) return;
+    this.gear = !this.gear;
+    audio.tone && audio.tone({ freq: this.gear ? 240 : 320, dur: 0.18, type: 'square', gain: 0.05 });
+    if (this.game.ui && this.game.ui.notify) this.game.ui.notify(this.gear ? 'İniş takımı açık' : 'İniş takımı kapalı', 'info');
+  }
+  // [UÇ] ilk binişte kısa kontrol ipucu (tür başına bir kez; kayıtta tutulur). Çizimi reticle.js uçuş HUD'u yapar.
+  flightHint() {
+    const st = this.game.state; if (!st) return;
+    const seen = st.flightHints || (st.flightHints = {});
+    const key = this.heli ? 'heli' : 'plane';
+    if (this._hintFor === this.driver) return;
+    this._hintFor = this.driver;
+    if (seen[key]) return;
+    seen[key] = 1;
+    this.hintT = performance.now();
+  }
+  // Silahlar: sol tık top; helikopter: sağ tık nişan kamerası, R roket/füze; uçak: sağ tık güdümlü füze (burun konisinde kilit)
   weapons(input, dt) {
     const g = this.game, pl = this.driver, m = input.mouse;
     this.gunT = (this.gunT || 0) - dt; this.misT = (this.misT || 0) - dt;
@@ -341,7 +389,8 @@ export class Aircraft extends Vehicle {
     const q = this.mesh.quaternion;
     const nose = _dir.set(0, 0, 1).applyQuaternion(q);
     // [C2] helikopter: sağ tık nişan kamerası (player.heliAim); sol tık her durumda burun topu (sağ tıkta tabanca ateşi yok)
-    if (this.heli) this.updateLock(pl, dt);
+    if (this.heli) this.updateLock(pl, dt, pl.heliAim ? pl.aimDir : null, LOCK_CONE, LOCK_T);
+    else this.updateLock(pl, dt, this.grounded ? null : nose, JET_CONE, JET_LOCK_T); // [UÇ] uçak: burun konisi
     if (m.left && this.gunT <= 0) {
       this.gunT = this.heli ? 0.09 : 0.05;
       const o = this.mesh.localToWorld(_o.set(0, this.heli ? 0.9 : 2.1, this.heli ? 4.2 : 6.5));
@@ -353,45 +402,52 @@ export class Aircraft extends Vehicle {
       g.combat.hitscan(pl, o, d, def, o);
       audio.gunshot(this.heli ? 'ak' : 'm4', o.x, o.z);
     }
-    if (input.hit('KeyQ') && this.misT <= 0) {
+    const rNow = !!m.right, rHit = rNow && !this._rPrev; this._rPrev = rNow;
+    if ((input.hit('KeyR') || (!this.heli && rHit)) && this.misT <= 0) {
       this.misT = this.heli ? 0.35 : 1.1;
       this.side = -(this.side || 1);
       const o = this.mesh.localToWorld(_o.set(this.side * (this.heli ? 1.75 : this.def.span * 0.31), this.heli ? 1.45 : 1.6, this.heli ? 0.6 : -0.5));
       const d = _d2.copy(nose);
-      const lk = this.heli && this.lock && this.lock.on && lockAlive(this.lock.on) ? this.lock.on : null;
+      const lk = this.lock && this.lock.on && lockAlive(this.lock.on) ? this.lock.on : null;
       // nişanda roket nişangâha gider (burun yönüne yakınsa tam, değilse yarı); kilitliyken füze hedefe döner
       if (this.heli && pl.aimDir && (pl.heliAim || lk) && pl.aimDir.dot(nose) > 0.5) d.copy(pl.aimDir);
       else if (this.heli && pl.aimDir && pl.aimDir.dot(nose) > 0.8) d.lerp(pl.aimDir, 0.5).normalize();
       g.combat.rocket(pl, o.clone(), d.clone(), this.heli ? (lk ? MISSILE_HELI : ROCKET_HELI) : MISSILE_JET);
       // [araç silahı] füze hızı = platform hızı + itki (combat.rocket sabit 55 m/s verir)
       const pr = g.combat.projectiles && g.combat.projectiles[g.combat.projectiles.length - 1];
-      if (pr && pr.vel) { pr.vel.copy(d).multiplyScalar(this.heli ? (lk ? MIS_SPEED : 80) : 130); pr.vel.x += this.vx; pr.vel.y += this.vy; pr.vel.z += this.vz; pr.life = 6; }
-      if (pr && lk) { (this.guided || (this.guided = [])).push({ pr, T: lk }); if (g.ui && g.ui.notify) g.ui.notify('Füze ateşlendi — hedef kilitli', 'info'); }
+      const ps = this.heli ? (lk ? MIS_SPEED : 80) : 130;
+      if (pr && pr.vel) { pr.vel.copy(d).multiplyScalar(ps); pr.vel.x += this.vx; pr.vel.y += this.vy; pr.vel.z += this.vz; pr.life = 6; }
+      if (pr && lk) {
+        const sp0 = pr.vel.length();
+        (this.guided || (this.guided = [])).push({ pr, T: lk, cap: this.heli ? MIS_SPEED * 1.4 : sp0 * 1.15, turn: this.heli ? MIS_TURN : 2.4 });
+        if (g.ui && g.ui.notify) g.ui.notify('Füze ateşlendi — hedef kilitli', 'info');
+      }
       audio.gunshot('rpg', o.x, o.z);
       if (g.particles.backblast) g.particles.backblast(o, _d2.copy(d).negate());
     }
   }
   // [C2] kilit: nişandayken konideki en yakın hedef LOCK_T sn tutulursa kilitlenir. lock.k 0..1 ilerleme, lock.on kilitli hedef
-  updateLock(pl, dt) {
+  // [UÇ] a: arama yönü (helikopterde nişan bakışı, uçakta burun); yoksa kilit düşer
+  updateLock(pl, dt, a, cone = LOCK_CONE, lockT = LOCK_T) {
     const L = this.lock || (this.lock = { cand: null, on: null, t: 0, lost: 0, beep: 0, k: 0 });
     const g = this.game;
-    if (!pl.heliAim || !pl.aimDir) { L.cand = null; L.on = null; L.t = 0; L.k = 0; return; }
-    const o = this.pos, a = pl.aimDir;
+    if (!a) { L.cand = null; L.on = null; L.t = 0; L.k = 0; return; }
+    const o = this.pos, keep = 1 - (1 - cone) * 3.3;
     // kilitli hedef konide kalıyor mu (biraz daha geniş koni)
     if (L.on) {
-      const ok = lockAlive(L.on) && this.lockDot(L.on, o, a) > LOCK_KEEP;
+      const ok = lockAlive(L.on) && this.lockDot(L.on, o, a) > keep;
       L.lost = ok ? 0 : L.lost + dt;
       if (L.lost > 0.6) { L.on = null; L.t = 0; L.k = 0; }
       return;
     }
-    let best = null, bd = LOCK_CONE;
+    let best = null, bd = cone;
     const scan = (T) => { if (T === this || !lockAlive(T)) return; const k = this.lockDot(T, o, a); if (k > bd) { bd = k; best = T; } };
     for (const v of g.vehicles.list) scan(v);
     if (g.combat.targets) for (const T of g.combat.targets) if (T.owner !== pl && T.pos) scan(T);
     if (best && best === L.cand) L.t += dt;
     else if (best) { L.cand = best; L.t = 0; }
     else { L.t = Math.max(0, L.t - dt * 2); if (L.t <= 0) L.cand = null; }
-    L.k = Math.min(1, L.t / LOCK_T);
+    L.k = Math.min(1, L.t / lockT);
     L.beep -= dt;
     if (L.cand && L.k < 1 && L.beep <= 0) { L.beep = 0.32 - 0.2 * L.k; audio.tone && audio.tone({ freq: 880, dur: 0.06, type: 'square', gain: 0.07 }); }
     if (L.cand && L.k >= 1) { L.on = L.cand; L.lost = 0; audio.tone && audio.tone({ freq: 1320, dur: 0.35, type: 'square', gain: 0.09 }); }
@@ -421,10 +477,10 @@ export class Aircraft extends Vehicle {
       const ang = Math.acos(clamp(_lt.dot(_ld), -1, 1));
       if (ang > 1e-4) {
         _lq.setFromUnitVectors(_lt, _ld);
-        _lq0.identity().slerp(_lq, Math.min(1, MIS_TURN * dt / ang));
+        _lq0.identity().slerp(_lq, Math.min(1, (m.turn || MIS_TURN) * dt / ang));
         _lt.applyQuaternion(_lq0);
       }
-      pr.vel.copy(_lt).multiplyScalar(Math.min(MIS_SPEED * 1.4, sp + 12 * dt));
+      pr.vel.copy(_lt).multiplyScalar(Math.min(m.cap || MIS_SPEED * 1.4, sp + 12 * dt));
       pr.mesh.lookAt(pr.pos.x + _lt.x, pr.pos.y + _lt.y, pr.pos.z + _lt.z);
       m.dist = dist;
       // yakınlık tapası bu karenin yolu boyunca: ~100 m/s'de kare başı ~3,3 m; yalnız kare başında bakınca füze hedefin 3 m'sine
@@ -461,6 +517,7 @@ export class Aircraft extends Vehicle {
       this.pos.x = _p.x; this.pos.z = _p.z;
       if (hs > 9 && !this.destroyed) { this.damage(hs * hs * 2.5, null); audio.crash(this.pos.x, this.pos.z, 1.4); g.particles.sparks({ x: this.pos.x, y: this.pos.y + 2, z: this.pos.z }, 14); }
       this.vx *= -0.2; this.vz *= -0.2;
+      if (this.V) { this.V.x = this.vx; this.V.z = this.vz; }
     }
     const water = !isLand(this.pos.x, this.pos.z) && r.support <= 0;
     const ground = water ? WATER_Y : r.support;
@@ -472,16 +529,16 @@ export class Aircraft extends Vehicle {
         this.sinking += dt; this.pos.y = WATER_Y - this.sinking * 0.5;
         if (this.sinking > 1.5 && this.driver) { const dr = this.driver; g.vehicles.ejectDriver(this); if (dr.isPlayer) dr.pos.y = -1.2; }
         if (this.sinking > 10) { this.destroyed = true; this.wreckT = 0; }
-      } else {
-        const hard = -vy > 7 || (!this.heli && (hs > (d.stall || 24) * 2 || Math.abs(this.rollA) > 0.45 || this.pitchA < -0.25)) || (this.heli && Math.abs(this.rollA) > 0.6);
+      } else if (!this.heli) this.planeContact(vy, hs); // [UÇ]
+      else {
+        const hard = -vy > 7 || Math.abs(this.rollA) > 0.6;
         if (hard && !this.destroyed && (Math.abs(vy) > 3 || hs > 10)) { this.damage(this.hp + 1, null); this.burnT = 0.05; }
         this.vy = Math.max(0, this.vy);
         this.grounded = true;
-        const fr = this.heli ? 6 : 0.6;
-        this.vx *= Math.exp(-fr * dt); this.vz *= Math.exp(-fr * dt);
-        if (!this.heli) this.pitchA = Math.max(this.pitchA, 0);
+        this.vx *= Math.exp(-6 * dt); this.vz *= Math.exp(-6 * dt);
       }
     } else this.grounded = this.pos.y - ground < 0.05;
+    this.lastGround = ground;
     this.pos.x = clamp(this.pos.x, -1400, 1400); this.pos.z = clamp(this.pos.z, -1400, 1400);
     this.pos.y = Math.min(this.pos.y, 420);
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
@@ -507,73 +564,218 @@ export class Aircraft extends Vehicle {
     }
     ud.driverDummy.visible = !!this.driver;
     this.mesh.position.copy(this.pos);
-    this.mesh.rotation.set(this.pitchA, this.heading, this.rollA);
+    if (this.q) this.mesh.quaternion.copy(this.q); else this.mesh.rotation.set(this.pitchA, this.heading, this.rollA);
   }
+  // [UÇ] takip kamerası (player.updateCamera çağırır; helikopter nişan kamerası hariç). Arkadan, hızla hafif uzaklaşır;
+  // yönelimi gecikmeli izler (üstel yumuşatma: sarsıntısız), uçakta yatışın yalnız bir kısmını alır (ufuk okunur kalır).
+  // Fare yatayı bakış ofsetidir, bırakınca 1 sn sonra geri döner. Döndürür: görüş açısı.
+  chaseCam(pl, cam, dt, fov) {
+    const C = this._cam || (this._cam = { q: new THREE.Quaternion(), init: false, look: 0, pitch: 0 });
+    const d = this.def, sp = Math.hypot(this.vx, this.vy, this.vz);
+    if (pl._camAir !== this) { C.init = false; pl._camAir = this; }
+    let tq;
+    if (this.q) {
+      // uçak: burun yönü + yatışın %35'i
+      const N = _fN.set(0, 0, 1).applyQuaternion(this.q), U = _fU.set(0, 1, 0).applyQuaternion(this.q);
+      U.lerp(_fY.set(0, 1, 0), 0.65).normalize();
+      _cm.lookAt(_fV.set(0, 0, 0), N, U); // lookAt(göz, hedef, üst): -Z hedefe bakar; bizim +Z için ters çevir
+      tq = _cq.setFromRotationMatrix(_cm).multiply(_cqY);
+      this.lookIdle = (this.lookIdle || 0) + dt;
+      if (this.lookIdle > 1) this.lookYaw = (this.lookYaw || 0) * Math.exp(-3 * dt);
+    } else {
+      // helikopter: yönelim yalnız baş açısı; fare dikeyi kamera eğimi (oyuncunun camPitch'i)
+      C.pitch = clamp(pl.camPitch, -0.35, 1.0);
+      tq = _cq.setFromEuler(_fE.set(0, this.heading, 0, 'YXZ'));
+      this.lookYaw = 0;
+    }
+    if (!C.init) { C.q.copy(tq); C.init = true; }
+    else C.q.slerp(tq, 1 - Math.exp(-(this.q ? 3.6 : 4.5) * dt));
+    // ofset (kamera çerçevesinde): arkada, biraz yukarıda; helikopterde eğim kadar yukarı kalkar
+    const dist = (this.q ? d.len * 1.15 + 7 : d.len * 1.05 + 6) + Math.min(this.q ? 10 : 5, sp * (this.q ? 0.06 : 0.08));
+    const look = this.lookYaw || 0, pc = this.q ? 0.12 : 0.22 + C.pitch;
+    _cq2.setFromEuler(_fE.set(pc, look, 0, 'YXZ'));
+    const Q = _cq3.copy(C.q).multiply(_cq2);
+    const tgt = _cT.set(0, d.hei * 0.75 + (this.q ? 1.2 : 0.8), 0).applyQuaternion(C.q).add(this.pos);
+    const back = _fV.set(0, 0, -1).applyQuaternion(Q);
+    // bina/zemin çarpışması: hedeften geriye tek ışın
+    const hit = this.game.physics.raycast(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, dist + 0.3);
+    const free = hit ? Math.max(1.5, hit.t - 0.4) : dist;
+    C.boom = C.boom === undefined || free < C.boom ? free : C.boom + (free - C.boom) * (1 - Math.exp(-2.5 * dt));
+    cam.position.copy(tgt).addScaledVector(back, C.boom);
+    cam.position.y = Math.max(cam.position.y, (this.lastGround || 0) + 0.6);
+    const fwd = _fN.set(0, 0, 1).applyQuaternion(Q);
+    cam.up.set(0, 1, 0).applyQuaternion(Q);
+    cam.lookAt(tgt.x + fwd.x * 30, tgt.y + fwd.y * 30, tgt.z + fwd.z * 30);
+    cam.up.set(0, 1, 0);
+    // oyuncu bakışı kameraya eşitlenir (nişana/inişe geçince sıçrama olmasın)
+    pl.camYaw = this.heading + look; if (this.q) pl.camPitch = 0.12;
+    pl.camDistNow = C.boom; pl.camInit = false;
+    return fov + Math.min(this.q ? 14 : 8, Math.max(0, sp - 8) * (this.q ? 0.09 : 0.12));
+  }
+  // [UÇ] helikopter: eğim -> ivme; tuş bırakılınca eğim sıfıra döner, yatay hız frenlenir (havada asılı kalır),
+  // dikey hız hedefi 0 (irtifa tutulur). Yere yakın alçalış yumuşar (yer etkisi), sert iniş olmaz.
   updateHeli(dt, c, live) {
     const d = this.def;
     const pw = this.rotorSpd;
     const thr = live ? c.throttle : 0, st = live ? c.steer : 0;
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const flying = !this.grounded || this.lift > 0;
-    // eğim → yatay ivme
-    this.pitchA += ((flying ? thr * 0.28 : 0) - this.pitchA) * Math.min(1, dt * 3);
     const hs = Math.hypot(this.vx, this.vz);
-    const yawT = st * 1.25 / (1 + hs / 40);
-    this.yawRate += ((flying || pw > 0.6 ? yawT : 0) - this.yawRate) * Math.min(1, dt * 4);
+    const fwd = this.vx * fx + this.vz * fz, side = this.vx * fz - this.vz * fx; // side > 0: sola
+    const kt = 1 - Math.exp(-3.2 * dt);
+    // eğim hedefi: tuşla ileri/geri; boşta, giden yöne karşı hafif burun kaldırarak frenler (görsel)
+    const pT = flying ? (thr ? thr * 0.3 : clamp(fwd * 0.006, -0.12, 0.12) * (hs > 1 ? 1 : 0)) : 0;
+    const rT = flying ? (st ? -st * 0.26 : clamp(-side * 0.008, -0.1, 0.1)) : 0;
+    this.pitchA += (pT - this.pitchA) * kt;
+    this.rollA += (rT - this.rollA) * kt;
+    // dönüş: Q/E + fare; ileri hızda yatış dönüşe katkı verir (alışılmış yatışlı dönüş)
+    let yawT = live ? (this.yawIn || 0) * 1.3 : 0;
+    if (live && this.mouseYaw) { const mr = clamp(this.mouseYaw * 5, -1.6, 1.6); yawT += mr; this.mouseYaw -= mr * dt; if (Math.abs(this.mouseYaw) < 1e-4) this.mouseYaw = 0; }
+    if (!(flying || pw > 0.6)) { yawT = 0; this.mouseYaw = 0; }
+    yawT += -this.rollA * Math.min(1, Math.max(0, fwd) / 25) * 1.6;
+    this.yawRate += (yawT - this.yawRate) * Math.min(1, dt * 4);
     this.heading += this.yawRate * dt;
-    this.rollA += ((flying ? -st * 0.12 - this.yawRate * hs * 0.004 : 0) - this.rollA) * Math.min(1, dt * 3);
     if (flying && pw > 0.85) {
-      const a = d.accel * thr;
-      this.vx += fx * a * dt; this.vz += fz * a * dt;
+      // ivme: burun eğimi ileri/geri, yalpa yana (hızda yalpa daha çok dönüşe gider)
+      const aF = d.accel * (this.pitchA / 0.3) * (thr ? 1 : 0);
+      const aS = d.accel * 0.7 * (-this.rollA / 0.26) * (st ? 1 : 0) * (1 - Math.min(0.7, Math.max(0, fwd) / 40));
+      const lx = fz, lz = -fx; // sol
+      this.vx += (fx * aF + lx * aS) * dt; this.vz += (fz * aF + lz * aS) * dt;
     }
     const drag = d.accel / d.maxSpeed;
-    this.vx -= this.vx * drag * dt * (flying ? 1 : 3); this.vz -= this.vz * drag * dt * (flying ? 1 : 3);
-    // dikey
+    // boşta güçlü fren (asılı kalma); yerde sürtünme
+    const brake = flying ? (thr || st ? drag : drag + 0.75) : drag * 3;
+    const kd = Math.exp(-brake * dt);
+    this.vx *= kd; this.vz *= kd;
+    // dikey: tuşla tırmanma/alçalma, boşta 0 (irtifa tutulur)
     let vyT = this.lift * d.climb;
+    const agl = this.pos.y - (this.lastGround || 0);
+    if (vyT < 0 && agl < 8) vyT = Math.max(vyT, -1.2 - agl * 0.6); // yer etkisi: yumuşak teker koyma
     if (pw < 0.85 || this.destroyed) vyT = -14 * (1 - pw * 0.6);
-    this.vy += (vyT - this.vy) * Math.min(1, dt * (pw < 0.85 ? 0.8 : 2.2));
+    this.vy += (vyT - this.vy) * Math.min(1, dt * (pw < 0.85 ? 0.8 : 2.6));
     this.pos.x += this.vx * dt; this.pos.z += this.vz * dt; this.pos.y += this.vy * dt;
   }
+  // [UÇ] uçak: yönelim dördey (quaternion), gövde eksenlerinde dönüş hızları. Hız vektörü burna doğru hizalanır (taşıma
+  // ile orantılı); taşıma yalnız çok yavaşta kaybolur (yumuşak stall: burun hız yönüne düşer, hız kazanınca toparlanır).
+  // Yatış koordineli dönüş verir (A/D tek başına uçağı çevirir); yardımlı mod boşta kanatları ve burnu yavaşça düzeltir.
+  planeInit() {
+    if (this.q) return;
+    this.q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitchA, this.heading, this.rollA, 'YXZ'));
+    this.V = new THREE.Vector3(this.vx, this.vy, this.vz);
+    this.rate = new THREE.Vector3(); // gövde: x yunuslama (+ burun aşağı), y dümen (+ sola), z yalpa (+ sağa yatış)
+    this.gear = true; this.gp = 0;
+  }
   updatePlane(dt, c, live) {
-    const d = this.def;
-    const thrIn = live ? c.throttle : 0, st = live ? c.steer : 0;
-    this.throttleLv = clamp(this.throttleLv + thrIn * 0.5 * dt, 0, 1);
+    const d = this.def, g = 9.81, V = this.V, q = this.q;
+    const assist = !(this.game.settings && this.game.settings.flightAssist === false);
+    const thrIn = live ? c.throttle : 0;
+    if (thrIn > 0) this.throttleLv = Math.min(1, this.throttleLv + thrIn * 0.6 * dt);
+    if (thrIn < 0) this.throttleLv = Math.max(0, this.throttleLv + thrIn * 0.6 * dt);
     if (!live) this.throttleLv = Math.max(0, this.throttleLv - dt * 0.3);
-    let s = Math.max(0, this.speedA || 0);
-    const pitchIn = this.lift;
+    const N = _fN.set(0, 0, 1).applyQuaternion(q), U = _fU.set(0, 1, 0).applyQuaternion(q), R = _fR.set(-1, 0, 0).applyQuaternion(q);
+    const thrust = (this.destroyed ? 0 : this.throttleLv * d.accel * (this.ab ? d.ab : 1) * this.rotorSpd);
+    const cd = d.accel / (d.maxSpeed * d.maxSpeed);
+    let s = V.length();
+    const rollIn = live ? c.steer : 0; // +1 = A = sola
+    let pitchIn = live ? (this.pitchKey || 0) : 0; // +1 = burun yukarı
+    const mp = live ? (this.mousePitch || 0) : 0;
+    const rot = d.agile ? [1.35, 3.3, 0.5] : [0.85, 1.7, 0.35]; // yunuslama, yalpa, dümen (rad/sn)
     if (this.grounded) {
-      s += (this.throttleLv * d.accel * (this.ab ? d.ab : 1) * this.rotorSpd - 0.6 - s * (d.model === 'jet' ? 0.012 : 0.03)) * dt;
-      s = clamp(s, 0, d.stall * 1.35);
-      this.yawRate = st * 0.8 * Math.min(1, s / 5) / (1 + s / 30);
+      // ---- yerde: burun tekeriyle dönüş, S fren, kalkış hızında burun kalkar ----
+      const hd = this.heading;
+      s = V.x * Math.sin(hd) + V.z * Math.cos(hd);
+      const brake = thrIn < 0 ? 9 : 0.5 + (this.gear ? 0 : 6);
+      s += (thrust - cd * s * Math.abs(s) - Math.sign(s) * Math.min(Math.abs(s) / dt, brake)) * dt;
+      s = Math.max(0, s);
+      const steer = live ? clamp(rollIn + (this.yawIn || 0), -1, 1) : 0;
+      this.yawRate = steer * 0.7 * Math.min(1, s / 4) / (1 + s / 22);
       this.heading += this.yawRate * dt;
-      this.rollA += (0 - this.rollA) * Math.min(1, dt * 5);
-      this.pitchA = s > d.stall && pitchIn > 0 ? -0.15 : this.pitchA + (0 - this.pitchA) * Math.min(1, dt * 4);
-      if (s > d.stall && pitchIn > 0) { this.grounded = false; this.pos.y += 0.3; }
+      this.mousePitch = 0;
+      // kalkış: dönüş hızına (stall) yaklaşınca burun kalkar; burun yukarı girdisi erken kaldırır
+      const vr = d.stall;
+      const want = s > vr * 0.92 && (pitchIn > 0 || mp > 0.01) ? 0.16 : s > vr ? 0.12 : 0;
+      this.gp += (want - this.gp) * Math.min(1, dt * 2.2);
+      if (this.gp < 0.003) this.gp = 0;
+      q.setFromEuler(_fE.set(-this.gp, this.heading, 0, 'YXZ'));
+      N.set(0, 0, 1).applyQuaternion(q);
+      V.set(Math.sin(this.heading) * s, 0, Math.cos(this.heading) * s);
+      if (s > vr && this.gp > 0.08) { this.grounded = false; V.copy(N).multiplyScalar(s); this.pos.y += 0.25; this.rate.set(0, 0, 0); }
+      this.speedA = s;
     } else {
-      // burun yukarı = pitchA negatif (görsel x ekseni)
-      const ag = d.agile || 1;
-      this.pitchA = clamp(this.pitchA - pitchIn * 0.8 * ag * dt, -0.7 - (ag - 1) * 0.3, 0.6);
-      this.rollA = clamp(this.rollA - st * 1.4 * ag * dt, -1.1 - (ag - 1) * 0.3, 1.1 + (ag - 1) * 0.3);
-      if (!st) this.rollA += -this.rollA * Math.min(1, dt * 0.8);
-      const climbAng = -this.pitchA;
-      s += (this.throttleLv * d.accel * (this.ab ? d.ab : 1) - 0.00035 * s * s * 9 * (d.model === 'jet' ? 0.35 : 1) - 9.81 * Math.sin(climbAng)) * dt;
-      s = clamp(s, 0, d.maxSpeed * 1.2);
-      // yatışlı dönüş
-      this.yawRate = (9.81 * Math.tan(-this.rollA)) / Math.max(12, s);
-      this.heading += this.yawRate * dt;
-      if (s < d.stall) this.pitchA += (0.35 - this.pitchA) * Math.min(1, dt * (1 - s / d.stall) * 1.5); // stall: burun düşer
+      // ---- havada ----
+      const lift = clamp((s - d.stall * 0.42) / (d.stall * 0.33), 0, 1) * (this.destroyed ? 0 : 1); // jet: 0 @ 21 m/s, 1 @ 38 m/s
+      const auth = 0.3 + 0.7 * clamp(s / (d.stall * 1.1), 0, 1);
+      const bank = Math.atan2(-R.y, U.y); // + sağa yatış
+      const climb = Math.asin(clamp(N.y, -1, 1));
+      // hedef gövde hızları
+      let tp = -pitchIn * rot[0] * auth, tr = -rollIn * rot[1] * auth, ty = (live ? this.yawIn || 0 : 0) * rot[2] * auth;
+      if (assist || !live) {
+        if (!rollIn) tr = clamp(-bank * 1.9, -rot[1] * 0.55, rot[1] * 0.55);
+        if (!pitchIn && !mp && Math.abs(bank) < 1.2) tp = clamp(climb * 1.1 * Math.cos(bank), -rot[0] * 0.5, rot[0] * 0.5);
+      }
+      const kr = 1 - Math.exp(-7 * dt);
+      this.rate.x += (tp - this.rate.x) * kr; this.rate.y += (ty - this.rate.y) * kr; this.rate.z += (tr - this.rate.z) * kr;
+      // fare dikeyi: doğrudan açı (yunuslama sınırıyla), her karede tüketilir
+      let mx = 0;
+      if (mp) { mx = clamp(mp, -rot[0] * 1.6 * auth * dt, rot[0] * 1.6 * auth * dt); this.mousePitch -= mx; }
+      this.mousePitch *= Math.exp(-10 * dt);
+      _fQ.setFromEuler(_fE.set(this.rate.x * dt - mx, this.rate.y * dt, this.rate.z * dt, 'YXZ'));
+      q.multiply(_fQ);
+      // koordineli dönüş: yatış dünya dikeyi etrafında çevirir (çekmeden de döner)
+      const turnK = (d.agile ? 0.62 : 0.42) * lift * auth;
+      _fQ.setFromAxisAngle(_fY.set(0, 1, 0), -Math.sin(bank) * Math.abs(Math.cos(bank) > 0 ? 1 : 0.3) * turnK * dt);
+      q.premultiply(_fQ);
+      // stall: hız yönüne doğru burun düşer (rüzgâr gülü)
+      N.set(0, 0, 1).applyQuaternion(q);
+      if (lift < 1 && s > 1) {
+        _fV.copy(V).divideScalar(s);
+        const ang = Math.acos(clamp(N.dot(_fV), -1, 1));
+        if (ang > 1e-3) { _fQ.setFromUnitVectors(N, _fV); _fQ2.identity().slerp(_fQ, Math.min(1, (1 - lift) * 1.4 * dt)); q.premultiply(_fQ2); }
+      }
+      q.normalize();
+      N.set(0, 0, 1).applyQuaternion(q); U.set(0, 1, 0).applyQuaternion(q);
+      // kuvvetler: itki burun boyunca, sürükleme, yerçekimi (hız yönündeki bileşen enerjiyi değiştirir, dik bileşeni taşıma karşılar)
+      const vd = s > 0.5 ? _fV.copy(V).divideScalar(s) : _fV.copy(N);
+      const carry = lift * clamp(U.y * 1.2 + 0.3, 0, 1);
+      V.addScaledVector(N, thrust * dt);
+      V.addScaledVector(V, -cd * s * dt * (this.gear ? 1.25 : 1));
+      V.y -= g * dt;
+      V.y += carry * g * dt; V.addScaledVector(vd, -carry * g * vd.y * dt); // dik bileşeni taşıma karşılar
+      // hizalama: hız vektörü burna döner (taşıma ile)
+      s = V.length();
+      if (s > 0.5) {
+        vd.copy(V).divideScalar(s);
+        const a = Math.acos(clamp(vd.dot(N), -1, 1));
+        if (a > 1e-4) { vd.lerp(N, Math.min(1, 2.8 * lift * dt / a)).normalize(); V.copy(vd).multiplyScalar(s); }
+      }
+      s = Math.min(s, d.maxSpeed * 1.3); V.setLength(Math.max(s, 1e-3));
+      this.speedA = s;
     }
-    this.speedA = s;
-    const climbAng = this.grounded ? 0 : -this.pitchA;
-    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-    const hsp = s * Math.cos(climbAng);
-    this.vx = fx * hsp; this.vz = fz * hsp;
-    let vy = s * Math.sin(climbAng);
-    if (!this.grounded && s < d.stall) vy -= (d.stall - s) * 0.6;
-    if (this.destroyed) vy = Math.min(vy, -10);
-    this.vy = vy;
+    this.vx = V.x; this.vy = V.y; this.vz = V.z;
+    if (this.destroyed) this.vy = Math.min(this.vy, -10);
     this.pos.x += this.vx * dt; this.pos.z += this.vz * dt; this.pos.y += this.vy * dt;
-    void angleDiff;
+    // eski alanlar (kamera, mini harita, ses): türetilir
+    N.set(0, 0, 1).applyQuaternion(q); R.set(-1, 0, 0).applyQuaternion(q); U.set(0, 1, 0).applyQuaternion(q);
+    if (Math.abs(N.y) < 0.999) this.heading = Math.atan2(N.x, N.z);
+    this.pitchA = -Math.asin(clamp(N.y, -1, 1));
+    this.rollA = Math.atan2(-R.y, U.y);
+  }
+  // [UÇ] uçak yere değdi: takım açık, alçalış ≤ 6,5 m/s, kanat düz (≤ ~20°), burun -7°…+20° -> iniş; değilse çarpma
+  planeContact(vy, hs) {
+    if (!this.q) return;
+    const N = _fN.set(0, 0, 1).applyQuaternion(this.q), U = _fU.set(0, 1, 0).applyQuaternion(this.q);
+    if (!this.grounded) {
+      const ok = this.gear && -vy < 6.5 && U.y > 0.93 && N.y > -0.12 && N.y < 0.34;
+      if (!ok && !this.destroyed && (hs > 14 || -vy > 4)) { this.damage(this.hp + 1, null); this.burnT = 0.05; }
+      else if (!this.destroyed) {
+        if (-vy > 1.5) { audio.crash && audio.crash(this.pos.x, this.pos.z, 0.25); this.game.particles.sparks && !this.gear && this.game.particles.sparks({ x: this.pos.x, y: this.pos.y, z: this.pos.z }, 6); }
+        this.heading = Math.atan2(N.x, N.z); this.gp = Math.max(0, Math.asin(clamp(N.y, -1, 1)));
+        const sp = Math.hypot(this.V.x, this.V.z);
+        this.V.set(Math.sin(this.heading) * sp, 0, Math.cos(this.heading) * sp);
+      }
+    }
+    this.V.y = Math.max(0, this.V.y);
+    this.grounded = true;
   }
 }
 
