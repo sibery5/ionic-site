@@ -149,12 +149,21 @@ export const STREET_PROP_OPTS = {
 // dolayısıyla şehrin geri kalanındaki her eşyanın yeri — aynı kalır): örnekler, çarpışma kutuları, ışıklar, haleler, teller, panolar.
 const STRIP_TAGS = new Set(['lamp', 'bin', 'bench', 'hydrant', 'scooter', 'busstop', 'busstopRoof', 'simit', 'phone', 'news', 'billboard', 'bollard', 'pole', 'trampole', 'kiosk']);
 function stripBlocked(city, halos, wires) {
+  // örnek (eşyanın dayanak noktası) karar verir; çarpışma kutuları yalnız çıkarılan örneğin kendi parçalarıysa gider
+  const removed = [];
   for (const k of Object.keys(STREET_PROP_DEFS)) {
     const P = city.props[k]; if (!P || !P.items) continue;
-    P.items = P.items.filter((it) => it.e[13] > 1 || !propBlocked(it.x, it.z));
+    // durak ve pano rampa/tünel duvarının dibinde anlamsız (otobüs yanaşamaz): 2,5 m çevresi de yoklanır
+    const wide = k === 'busstop' || k === 'billboard';
+    const blocked = (x, z) => propBlocked(x, z) || (wide && (propBlocked(x + 2.5, z) || propBlocked(x - 2.5, z) || propBlocked(x, z + 2.5) || propBlocked(x, z - 2.5)));
+    P.items = P.items.filter((it) => { const out = it.e[13] < 1 && blocked(it.x, it.z); if (out) removed.push(it.x, it.z, k === 'busstop' ? 3.0 : k === 'billboard' ? 1.0 : 0.6); return !out; });
   }
-  const cols = city.physics.city, gone = [];
-  for (const b of cols.boxes) if (STRIP_TAGS.has(b.tag) && b.y0 < 1 && propBlocked((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) gone.push(b);
+  const cols = city.physics.city, gone = new Set(), q = [];
+  for (let i = 0; i < removed.length; i += 3) {
+    const x = removed[i], z = removed[i + 1], r = removed[i + 2];
+    for (const b of cols.query(x - r, z - r, x + r, z + r, q)) if (STRIP_TAGS.has(b.tag) && b.y0 < 1 && Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) <= r) gone.add(b);
+    q.length = 0;
+  }
   for (const b of gone) cols.remove(b);
   city.lightSources = city.lightSources.filter((L) => !propBlocked(L.x, L.z));
   const keep = (arr, n, ok) => { const out = []; for (let i = 0; i < arr.length; i += n) if (ok(i)) for (let j = 0; j < n; j++) out.push(arr[i + j]); arr.length = 0; arr.push(...out); };

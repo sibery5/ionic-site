@@ -65,8 +65,9 @@ module.exports = async (p, out) => {
   // 6) eşya ve ölçüm
   res.props = await p.evaluate(() => {
     const B = game.physics.city.boxes;
-    const under = B.filter((b) => ['lamp', 'tree', 'pole', 'billboard', 'busstop', 'trampole'].includes(b.tag) && b.y0 < 1 && b.x0 > -975 && b.x1 < 50 && Math.abs((b.z0 + b.z1) / 2 + 450) < 10).length;
-    return { underDeck: under, hw: game.city.highways, buildings: game.map.buildings.length, hwEdges: game.map.hwEdges.length };
+    const underL = B.filter((b) => ['lamp', 'tree', 'pole', 'billboard', 'busstop', 'trampole'].includes(b.tag) && b.y0 < 1 && b.x0 > -975 && b.x1 < 50 && Math.abs((b.z0 + b.z1) / 2 + 450) < 10);
+    const under = underL.length;
+    return { underDeck: under, underList: underL.slice(0, 6).map((b) => [b.tag, Math.round((b.x0 + b.x1) / 2), +((b.z0 + b.z1) / 2).toFixed(1)]), hw: game.city.highways, buildings: game.map.buildings.length, hwEdges: game.map.hwEdges.length };
   });
   console.log('S1', JSON.stringify(res));
   const ok = [
