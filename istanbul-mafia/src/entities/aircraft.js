@@ -592,7 +592,7 @@ export class Aircraft extends Vehicle {
     else C.q.slerp(tq, 1 - Math.exp(-(this.q ? 3.6 : 4.5) * dt));
     // ofset (kamera çerçevesinde): arkada, biraz yukarıda; helikopterde eğim kadar yukarı kalkar
     const dist = (this.q ? d.len * 1.15 + 7 : d.len * 1.05 + 6) + Math.min(this.q ? 10 : 5, sp * (this.q ? 0.06 : 0.08));
-    const look = this.lookYaw || 0, pc = this.q ? 0.12 : 0.22 + C.pitch;
+    const look = this.lookYaw || 0, pc = this.q ? 0.12 : 0.1 + C.pitch * 0.8;
     _cq2.setFromEuler(_fE.set(pc, look, 0, 'YXZ'));
     const Q = _cq3.copy(C.q).multiply(_cq2);
     const tgt = _cT.set(0, d.hei * 0.75 + (this.q ? 1.2 : 0.8), 0).applyQuaternion(C.q).add(this.pos);
@@ -632,7 +632,7 @@ export class Aircraft extends Vehicle {
     let yawT = live ? (this.yawIn || 0) * 1.3 : 0;
     if (live && this.mouseYaw) { const mr = clamp(this.mouseYaw * 5, -1.6, 1.6); yawT += mr; this.mouseYaw -= mr * dt; if (Math.abs(this.mouseYaw) < 1e-4) this.mouseYaw = 0; }
     if (!(flying || pw > 0.6)) { yawT = 0; this.mouseYaw = 0; }
-    yawT += -this.rollA * Math.min(1, Math.max(0, fwd) / 25) * 1.6;
+    yawT += -this.rollA * Math.min(1, Math.max(0, fwd) / 25) * 2.4;
     this.yawRate += (yawT - this.yawRate) * Math.min(1, dt * 4);
     this.heading += this.yawRate * dt;
     if (flying && pw > 0.85) {
@@ -650,9 +650,10 @@ export class Aircraft extends Vehicle {
     // dikey: tuşla tırmanma/alçalma, boşta 0 (irtifa tutulur)
     let vyT = this.lift * d.climb;
     const agl = this.pos.y - (this.lastGround || 0);
-    if (vyT < 0 && agl < 8) vyT = Math.max(vyT, -1.2 - agl * 0.6); // yer etkisi: yumuşak teker koyma
+    const cush = vyT < 0 && agl < 22 && pw >= 0.85 && !this.destroyed;
+    if (cush) vyT = Math.max(vyT, -1.0 - agl * 0.42); // yer etkisi: yere yaklaşınca alçalış yumuşar (teker ~1 m/sn ile değer)
     if (pw < 0.85 || this.destroyed) vyT = -14 * (1 - pw * 0.6);
-    this.vy += (vyT - this.vy) * Math.min(1, dt * (pw < 0.85 ? 0.8 : 2.6));
+    this.vy += (vyT - this.vy) * Math.min(1, dt * (pw < 0.85 ? 0.8 : cush ? 5 : 2.6));
     this.pos.x += this.vx * dt; this.pos.z += this.vz * dt; this.pos.y += this.vy * dt;
   }
   // [UÇ] uçak: yönelim dördey (quaternion), gövde eksenlerinde dönüş hızları. Hız vektörü burna doğru hizalanır (taşıma
@@ -693,17 +694,20 @@ export class Aircraft extends Vehicle {
       this.mousePitch = 0;
       // kalkış: dönüş hızına (stall) yaklaşınca burun kalkar; burun yukarı girdisi erken kaldırır
       const vr = d.stall;
-      const want = s > vr * 0.92 && (pitchIn > 0 || mp > 0.01) ? 0.16 : s > vr ? 0.12 : 0;
+      // kendiliğinden kalkış yalnız gaz açıkken (inişte frenlerken burun kalkmaz)
+      const go = thrIn >= 0 && this.throttleLv > 0.55;
+      const want = s > vr * 0.8 && (pitchIn > 0 || mp > 0.01) ? 0.16 : go && s > vr * 0.88 ? 0.12 : 0;
       this.gp += (want - this.gp) * Math.min(1, dt * 2.2);
       if (this.gp < 0.003) this.gp = 0;
       q.setFromEuler(_fE.set(-this.gp, this.heading, 0, 'YXZ'));
       N.set(0, 0, 1).applyQuaternion(q);
       V.set(Math.sin(this.heading) * s, 0, Math.cos(this.heading) * s);
-      if (s > vr && this.gp > 0.08) { this.grounded = false; this.climbOut = 5; V.copy(N).multiplyScalar(s); this.pos.y += 0.25; this.rate.set(0, 0, 0); }
+      if (s > vr * 0.95 && this.gp > 0.08 && (go || pitchIn > 0 || mp > 0.01)) { this.grounded = false; this.climbOut = 5; V.copy(N).multiplyScalar(s); this.pos.y += 0.25; this.rate.set(0, 0, 0); }
       this.speedA = s;
     } else {
       // ---- havada ----
-      const lift = clamp((s - d.stall * 0.42) / (d.stall * 0.33), 0, 1) * (this.destroyed ? 0 : 1); // jet: 0 @ 21 m/s, 1 @ 38 m/s
+      // taşıma: kalkış hızının %42'sinde sıfır, kalkış hızında tam (jet: 21 -> 50 m/s); altında hız vektörü sarkar (süzülüş/yumuşak stall)
+      const lift = clamp((s - d.stall * 0.42) / (d.stall * 0.58), 0, 1) * (this.destroyed ? 0 : 1);
       const auth = 0.3 + 0.7 * clamp(s / (d.stall * 1.1), 0, 1);
       const bank = Math.atan2(-R.y, U.y); // + sağa yatış
       const climb = Math.asin(clamp(N.y, -1, 1));
@@ -750,7 +754,7 @@ export class Aircraft extends Vehicle {
       if (s > 0.5) {
         vd.copy(V).divideScalar(s);
         const a = Math.acos(clamp(vd.dot(N), -1, 1));
-        if (a > 1e-4) { vd.lerp(N, Math.min(1, 2.8 * lift * dt / a)).normalize(); V.copy(vd).multiplyScalar(s); }
+        if (a > 1e-4) { vd.lerp(N, 1 - Math.exp(-3.5 * lift * dt)).normalize(); V.copy(vd).multiplyScalar(s); }
       }
       s = Math.min(s, d.maxSpeed * 1.3); V.setLength(Math.max(s, 1e-3));
       this.speedA = s;
@@ -769,7 +773,7 @@ export class Aircraft extends Vehicle {
     if (!this.q) return;
     const N = _fN.set(0, 0, 1).applyQuaternion(this.q), U = _fU.set(0, 1, 0).applyQuaternion(this.q);
     if (!this.grounded) {
-      const ok = this.gear && -vy < 6.5 && U.y > 0.93 && N.y > -0.12 && N.y < 0.34;
+      const ok = this.gear && -vy < 7.5 && U.y > 0.93 && N.y > -0.12 && N.y < 0.34;
       if (!ok && !this.destroyed && (hs > 14 || -vy > 4)) { this.damage(this.hp + 1, null); this.burnT = 0.05; }
       else if (!this.destroyed) {
         if (-vy > 1.5) { audio.crash && audio.crash(this.pos.x, this.pos.z, 0.25); this.game.particles.sparks && !this.gear && this.game.particles.sparks({ x: this.pos.x, y: this.pos.y, z: this.pos.z }, 6); }

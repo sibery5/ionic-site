@@ -64,29 +64,32 @@ module.exports = async (p, out) => {
   // ---------- 5) iniş ve durma (test oto-pilotu: süzülüş + flare, sonra S fren) ----------
   const j5 = await p.evaluate(() => {
     const g = game, v = window.__j;
-    // pistin kuzeyinde, pist yönünde (π), 55 m/s, 45 m irtifa, takım açık
-    v.q.setFromEuler(new v.mesh.rotation.constructor(0, Math.PI, 0, 'YXZ')); v.rate.set(0, 0, 0);
-    v.pos.set(946, 45, -150); v.V.set(0, 0, -55); v.throttleLv = 0.35; v.grounded = false; v.gear = true; v.mousePitch = 0;
-    const zTD = -470; let t = 0, tStop = -1, maxSink = 0, td = null, phase = 'air';
-    sim(45, () => {
+    // pistin güneyinde (kuzey yaklaşımında yüksek bina var), pist yönünde (0, +z), 55 m/s, süzülüş çizgisi üstünde, takım açık. Oto-pilot fareyle (orantılı) burun verir.
+    v.q.setFromEuler(new v.mesh.rotation.constructor(0, 0, 0, 'YXZ')); v.rate.set(0, 0, 0);
+    v.pos.set(946, 31, -1360); v.V.set(0, 0, 55); v.throttleLv = 0.3; v.grounded = false; v.gear = true; v.mousePitch = 0;
+    const zTD = -920; let t = 0, tStop = -1, maxSink = 0, td = null; const tr = []; const d0 = { destroyed: v.destroyed, hp: Math.round(v.hp), drv: !!v.driver };
+    sim(50, () => {
       t += 1 / 30; const s = __st(v); const k = [];
+      g.input.mouse.dy = 0;
       if (!v.grounded) {
-        const ht = Math.max(0, (v.pos.z - zTD) * 0.075);
-        const vyD = s.agl < 4 ? -1.2 : Math.max(-5, Math.min(2, (ht - s.agl) * 0.5 - s.sp * 0.03));
-        if (v.vy < vyD - 0.3) k.push('Space'); else if (v.vy > vyD + 0.3) k.push('ControlLeft');
-        if (s.sp < 52) k.push('KeyW'); else if (s.sp > 60) k.push('KeyS');
+        const ht = Math.max(0, (zTD - v.pos.z) * 0.07);
+        const vyD = s.agl < 5 ? -0.8 : Math.max(-5, Math.min(2, (ht - s.agl) * 0.4 - s.sp * 0.07));
+        const gD = Math.asin(Math.max(-0.3, Math.min(0.3, vyD / Math.max(20, s.sp)))) + Math.max(-0.05, Math.min(0.05, (vyD - v.vy) * 0.01)); // hedef burun açısı
+        g.input.mouse.dy = Math.max(-20, Math.min(20, (s.climb - gD) / 0.0022 * 0.3));
+        if (s.sp < 54) k.push('KeyW'); else if (s.sp > 62) k.push('KeyS');
         maxSink = Math.max(maxSink, -v.vy);
       } else {
-        if (!td) td = { z: Math.round(v.pos.z), kmh: Math.round(s.sp * 3.6), t: +t.toFixed(1) };
+        if (!td) td = { z: Math.round(v.pos.z), kmh: Math.round(s.sp * 3.6), t: +t.toFixed(1), sink: +maxSink.toFixed(1) };
         k.push('KeyS'); if (tStop < 0 && v.speedA < 0.5) tStop = t;
       }
+      if (tr.length < 12 && Math.round(t * 30) % 10 === 0) tr.push([+t.toFixed(1), +s.sp.toFixed(1), +s.climb.toFixed(2), +v.vy.toFixed(1), Math.round(s.agl), g.input.mouse.dy | 0, k.join('+')]);
       __keys(k);
     });
+    g.input.mouse.dy = 0;
     __keys([]);
-    return { td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
+    return { d0, tr, td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
   });
   check('Jet: iniş (takım açık, hasarsız) ve pistte durma', !j5.destroyed && j5.td && j5.tStop > 0 && j5.stopZ > -965 && j5.stopZ < -415 && Math.abs(j5.stopX - 946) < 16, j5);
-  // ---------- 6) takım kapalı sert gövde inişi parçalanır ----------
   // ---------- 7) helikopter senaryosu ----------
   const h = await p.evaluate(() => {
     const g = game, pl = g.player; g.vehicles.ejectDriver(window.__j);
@@ -102,7 +105,9 @@ module.exports = async (p, out) => {
     const h1 = v.heading; sim(1, () => { g.input.mouse.dx = -40; mon(); }); g.input.mouse.dx = 0; sim(1, mon); R.yawMouse = +(v.heading - h1).toFixed(2);
     const h2 = v.heading; __keys(['KeyW', 'KeyD']); sim(3, mon); __keys([]); R.bankTurn = +(v.heading - h2).toFixed(2);
     sim(5, mon);
-    __keys(['ControlLeft']); let minVy = 0, t2 = 0, tLand = -1; sim(20, () => { mon(); t2 += 1 / 30; if (!v.grounded) minVy = Math.min(minVy, v.vy); else if (tLand < 0) tLand = t2; });
+    // pistin üstüne geri (ileri uçuşta denize açılmış olabilir), sonra Ctrl ile in; çarpma hızı = yere değmeden önceki son karenin vy'si
+    v.pos.x = 946; v.pos.z = -700; v.vx = v.vz = 0;
+    __keys(['ControlLeft']); let minVy = 0, t2 = 0, tLand = -1; sim(20, () => { mon(); t2 += 1 / 30; if (!v.grounded) minVy = v.vy; else if (tLand < 0) tLand = t2; });
     __keys([]); sim(1, mon);
     R.land = { t: +tLand.toFixed(1), impactVy: +minVy.toFixed(2), grounded: v.grounded, hp: Math.round(v.hp), destroyed: v.destroyed };
     R.maxRoll = +maxRoll.toFixed(2); R.maxPitch = +maxPitch.toFixed(2);
