@@ -94,6 +94,7 @@ export function hullGeometry(L, B, D, Hd, { bow = 0.28, stern = 0.9, colTop = 0x
   pos.push(0, Hd * 0.5, -L / 2); col.push(cT.r, cT.g, cT.b);
   const cen = base + nC + 1;
   for (let j = 0; j < nC; j++) idx.push(base + j, base + j + 1, cen);
+  idx.push(base + nC, base, cen); // [VL] üst kenar (güverte çizgisi ile yelpaze merkezi arası) açıktı: kıçtan teknenin içi görünüyordu
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

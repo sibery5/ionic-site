@@ -106,7 +106,9 @@ export function shipHull({ L, B, D, F, bow = 0.22, stern = 0.85, run = 0.12, fla
   const W = 2 * M - 1;
   for (let i = 0; i < nL; i++) for (let j = 0; j < W - 1; j++) {
     const a = i * W + j, b = a + 1, c = a + W, d = c + 1;
-    idx.push(a, c, b, b, c, d);
+    // [VL] dış yüz sarımı (eskisi (a, c, b): normaller içe bakıyordu → bordanın dış yüzü arka yüz sayılıp atılıyor, kamera
+    // gövdenin karşı iç yüzünü ve su altındaki kısmı görüyordu; su üstünden bakınca gövde yerine su yüzü = "şeffaf/yansıma")
+    idx.push(a, b, c, b, d, c);
   }
   // ayna kıç kapağı (yelpaze)
   if (!double) {
@@ -114,7 +116,9 @@ export function shipHull({ L, B, D, F, bow = 0.22, stern = 0.85, run = 0.12, fla
     const cy = (r0.pts[0][1] + r0.dy) / 2;
     for (let j = 0; j < W; j++) { pos.push(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2]); C.set(colAt(pos[j * 3 + 1], r0.dy)); col.push(C.r, C.g, C.b); }
     pos.push(0, cy, -L / 2); C.set(cTop); col.push(C.r, C.g, C.b);
-    for (let j = 0; j < W - 1; j++) idx.push(base + W, base + j, base + j + 1);
+    // [VL] ayna kıç da dışa (-z) bakar (bordalarla birlikte çevrildi); üst kenar (güverte çizgisi ile yelpaze merkezi arası) kapatılır
+    for (let j = 0; j < W - 1; j++) idx.push(base + W, base + j + 1, base + j);
+    idx.push(base + W, base, base + W - 1);
   }
   let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
