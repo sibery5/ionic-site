@@ -84,7 +84,7 @@ export class Reticle {
     const hage = hk ? (performance.now() - this.hitAt) / 1000 : 0;
     const ha = hk ? Math.max(0, 1 - hage / hd) : 0;
     if (hk && ha <= 0) this.hitK = null;
-    S.hitA = hud ? ha : 0; S.hitPop = Math.min(1, hage / 0.07);
+    S.hitA = hud ? ha : 0; S.hitPop = Math.max(0, Math.min(1, hage / 0.07));
     const key = S.fly ? 'fly' + performance.now() : Math.round(S.hitA * 12) + (hk || '') + '|' + mode + '|' + Math.round(S.gap * 2) + '|' + S.color + '|' + Math.round(S.alpha * 20) + '|' + Math.round(S.zoom * 10) + '|' + (mode === 'scope' ? S.breath + ':' + S.stam : '') + '|' + Math.round(S.hitPop * 4);
     if (key === this.key) return;
     this.key = key;

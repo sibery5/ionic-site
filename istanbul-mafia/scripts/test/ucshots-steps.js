@@ -15,18 +15,19 @@ module.exports = async (p, out) => {
     g.env.time = when === 'gece' ? 23 : 13; pl.god = true; g.wanted.disabled = true;
     if (g.bloom) g.bloom.enabled = false; g.renderer.shadowMap.enabled = false;
     g.ui.closeAll && g.ui.closeAll();
-    // gündüz göğe (aydınlık zemin), gece sokağa bakış
-    pl.camPitch = when === 'gece' ? 0.15 : -0.35;
+    // açık alan (pist): gündüz ufka/göğe (aydınlık zemin), gece pist ve terminale bakış; arayüz katmanları gizli (nişangâh tuvali hariç)
+    pl.pos.set(940, 0.2, -640); pl.heading = Math.PI; pl.camYaw = when === 'gece' ? -Math.PI / 2 : Math.PI; pl.camPitch = when === 'gece' ? 0.08 : -0.12;
     sim(1);
+    for (const e of document.body.children) if (!e.contains(g.renderer.domElement) && e.id !== 'reticle') e.style.visibility = 'hidden';
   }, when);
   const res = {};
-  for (const w of ['pistol', 'ak', 'shotgun', 'sniper', 'rpg']) {
+  for (const w of ['ak', 'shotgun', 'sniper', 'rpg', 'pistol']) {
     res[w] = await p.evaluate((w) => {
       const g = game, pl = g.player, R = g.combat.reticle;
       pl.giveWeapon(w, 30); pl.setWeapon(w); g.input.mouse.right = true; sim(0.8);
-      if (w === 'ak') { pl.wstate.mag = 30; sim(0.25, () => { const o = pl.pos.clone(); o.y += 1.45; if (pl.tryFire(o, pl.aimDir)) pl.camKick = Math.min(1, (pl.camKick || 0) + 0.25); R.update(); }); R.hit('kill'); }
+      if (w === 'ak') { pl.wstate.mag = 30; sim(0.25, () => { const o = pl.pos.clone(); o.y += 1.45; if (pl.tryFire(o, pl.aimDir)) pl.camKick = Math.min(1, (pl.camKick || 0) + 0.25); R.update(); }); R.hit('kill'); R.hitAt = performance.now() + 60000; } // ekran görüntüsü yavaş: işaret solmasın
       R.key = ''; R.update(); g.render();
-      return { mode: R.state.mode, gap: +R.state.gap.toFixed(1) };
+      return { mode: R.state.mode, gap: +R.state.gap.toFixed(1), hitA: +(R.state.hitA || 0).toFixed(2), hitK: R.hitK || null };
     }, w);
     await p.screenshot({ path: `${out}-${when}-${w}.png`, clip }).catch((e) => { res[w].err = String(e).slice(0, 80); });
     await p.evaluate(() => { game.input.mouse.right = false; sim(0.3); });
