@@ -1,6 +1,7 @@
 // İstanbul harita düzeni: Boğaz, Haliç, Marmara, köprüler, semtler, yollar, adalar ve parseller.
 // Gerçek coğrafyadan esinlenen ölçekli, prosedürel bir yerleşim.
 import { RNG, clamp } from '../core/util.js';
+import { applyLandmarkPlots } from './landmarks/plots.js'; // [T] simge arsaları
 
 export const WORLD_MIN = -1000;
 export const WORLD_MAX = 1000;
@@ -180,6 +181,7 @@ export const LANDMARKS = [
   { type: 'park', x: 700, z: -800 },
   { type: 'park', x: 620, z: 200 },
 ];
+applyLandmarkPlots(LANDMARKS); // [T] konumlar landmarks/plots.js tablosundan (Sultanahmet büyük blokta, Topkapı Sarayburnu'nda)
 
 export class CityMap {
   constructor(seed = 1453) {
