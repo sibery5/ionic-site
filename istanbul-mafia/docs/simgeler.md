@@ -19,6 +19,19 @@ verirse `k` kendiliğinden 0,8'e kadar büyür (yapı kodu blok ölçüsünden h
 | Topkapı Sarayı | ~700.000 m² alan; Bab-üs Selam iki sekizgen kuleli; Adalet Kulesi ~41 m? | blok 65 × 68 m'ye sığdırılmış özet: sur, Bab-üs Selam (kuleler 17 m + 9,5 m külah), Divan Meydanı, Kubbealtı, Adalet Kulesi 41 m, mutfaklar, Bab-üs Saade, Harem kubbeleri | [tr.wikipedia: Topkapı Sarayı](https://tr.wikipedia.org/wiki/Topkap%C4%B1_Saray%C4%B1) |
 | Kapalıçarşı | ~30.700 m², 61 sokak, ~4.000 dükkân, 22 kapı | blok 72 × 82 m: artı planlı 2 cadde (7 m, tonozlu), 4 taç kapı, çeyrek blok kubbecikleri | [tr.wikipedia: Kapalıçarşı](https://tr.wikipedia.org/wiki/Kapal%C4%B1%C3%A7ar%C5%9F%C4%B1) |
 
+## İkinci tur (5–6. öncelik)
+| Yapı | Gerçek ölçü | Oyunda | Kaynak |
+|---|---|---|---|
+| Dolmabahçe Sarayı | cephe ~600 m, saat kulesi 27 m (ayrı yapı) | blok 27 × 83 m (var olan saray) + denize bakan parmaklık ve iki yaldızlı saltanat kapısı; saat kulesi ~26 m (saraya bitişik kaldı) | [tr.wikipedia: Dolmabahçe Sarayı](https://tr.wikipedia.org/wiki/Dolmabah%C3%A7e_Saray%C4%B1) |
+| Ortaköy Camii | kubbe Ø ~12 m?, iki tek şerefeli minare, hünkâr kasrı | harim 16 m, kubbe Ø 12,8 m, tepe ~25 m, minare 32 m; köprü ayağının güneyindeki kıyı bloğu | [tr.wikipedia: Ortaköy Camii](https://tr.wikipedia.org/wiki/Ortak%C3%B6y_Camii) |
+| Rumeli Hisarı | ~250 × 125 m, Saruca Paşa ~28 m?, Halil Paşa (12 köşeli) ~22 m?, Zağanos Paşa ~21 m? | blok 65 × 56 m: üç kule (28/22/21 m, kurşun külahlı), 6 burç, mazgallı sur, deniz kapısı | [tr.wikipedia: Rumeli Hisarı](https://tr.wikipedia.org/wiki/Rumeli_Hisar%C4%B1) |
+| Taksim / İstiklal | Cumhuriyet Anıtı ~11 m (1928) | anıt 11 m (kemerli gövde + bronz figür grupları), AKM, Taksim Camii, Gezi ağaçları, tramvay durağı + ray başı. İstiklal yaya caddesi Ş yol ızgarası gerektirir (yapılmadı) | [tr.wikipedia: Cumhuriyet Anıtı](https://tr.wikipedia.org/wiki/Cumhuriyet_An%C4%B1t%C4%B1) |
+| Balat / Fener | Fener Rum Lisesi (Kırmızı Mektep), cumbalı renkli evler | blok 68 × 58 m: 14 renkli cumbalı ev + 44 m tuğla okul, yeşil kubbeli kule | [tr.wikipedia: Fener Rum Lisesi](https://tr.wikipedia.org/wiki/Fener_Rum_Lisesi) |
+| Pierre Loti | Eyüp sırtı, teleferik (Eyüp–Pierre Loti) | 12 m tepe (0,4 m halka basamak çarpışması), mezar taşları, kahve + teras, teleferik (sabit kabinler) | [tr.wikipedia: Pierre Loti Tepesi](https://tr.wikipedia.org/wiki/Pierre_Loti_Tepesi) |
+
+Uzak LOD: Sultanahmet, Süleymaniye, Mihrimah camileri 380 m ötesinde siluet (gövde, kubbe, yarım kubbe, minare, avlu).
+İç mekânı olmayan yapılar (Yerebatan, Rumeli Hisarı, Kırmızı Mektep) kapı kaydı yapmaz: `interiors.js` bilinmeyen tipi apartmana çeviriyordu.
+
 ## Üçgen bütçesi (atölye `bilgi`, çevre dahil)
 | Yapı | Üçgen | Çizim çağrısı (ağ) |
 |---|---|---|
@@ -42,3 +55,7 @@ Dolmabahçe (var olan), Ortaköy, Rumeli Hisarı, İstiklal/Taksim, Balat/Fener,
 - `landmark-steps.js`: Topkapı kapısı açık 24/24 m, sur dolu (4 m'de isabet), Bab-üs Saade geçidi açık; Kapalıçarşı ana cadde 85,8 m / ara cadde 71,7 m boydan boya açık;
   Sultanahmet avlu kapısı 30 m açık; Galata sokağından kuleye 30,8 m; minare taşması 0. Not: Kapalıçarşı doğu kapısının önündeki kaldırımda telefon kulübesi (Ş eşyası) var.
 - smoke geçti; collision OK (24.241 örnek, eksik 0); bridge 2/2 OK; freeze FZ=crash: p95 17 / 3,4 ms, en büyük kalemler npcs/audio (simge yapılarla ilgisiz).
+
+## Test (ikinci tur)
+- landmark GEÇTİ (Rumeli kapısı 30 m açık, Pierre Loti tepe 12 m, minare taşması 0; uzak LOD üçgen: Sultanahmet 758, Süleymaniye 522, Mihrimah 368).
+- smoke geçti; collision OK (eksik 0); freeze FZ=crash p95 7 / 5,4 ms, en kötü 21 ms.

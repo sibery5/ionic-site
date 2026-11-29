@@ -58,10 +58,10 @@ module.exports = async (p, out) => {
     }
     // Rumeli Hisarı deniz kapısı (doğudan batıya avluya), Pierre Loti tepesi üstünde durulabilir (aşağı ışın)
     const rh = B('rumelihisari');
-    if (rh) { res.gecit.rumeliKapi = free(rh.x1 + 2, rh.cz, -1, 0, 30); if (res.gecit.rumeliKapi < 20) res.hata.push('Rumeli Hisarı kapısı kapalı'); }
+    if (rh) { res.gecit.rumeliKapi = free(rh.x1 - 0.2, rh.cz, -1, 0, 30); if (res.gecit.rumeliKapi < 20) res.hata.push('Rumeli Hisarı kapısı kapalı'); }
     const pl = B('pierreloti');
     if (pl) {
-      const h = g.physics.raycast(pl.x0 + 36, 40, pl.cz, 0, -1, 0, 60, (q) => /^loti/.test(q.tag || ''));
+      const h = g.physics.raycast(pl.x0 + 36, 40, pl.cz, 0, -1, 0, 60, (q) => q.tag === 'lotiHill');
       res.gecit.lotiTepe = h ? +(40 - h.t).toFixed(2) : null;
       if (!h || Math.abs(40 - h.t - 12) > 0.6) res.hata.push('Pierre Loti tepe yüksekliği: ' + res.gecit.lotiTepe);
     }
