@@ -297,7 +297,7 @@ export function buildLandmark(type, b, cols) {
       // Ölçek k = blok derinliği / gerçek (64 m): kubbe çapı 23,5·k, kubbe tepesi ≈ 43·k, minare 64·k (docs/simgeler.md).
       const k = Math.min(0.8, (D - 17) / 64), S2 = 64 * k;
       inFrame(g, cols, b, -Math.PI / 2, (lg, lc, lb) => {
-        const mz = -(lb.z1 - lb.z0) / 2 + S2 / 2 + 3; // ana yapı merkezi (yerel z), avlu +z yönünde
+        const mz = -(lb.z1 - lb.z0) / 2 + S2 / 2 + 4.6; // ana yapı merkezi (yerel z), avlu +z yönünde
         const cEnd = mz + S2 * 0.86 + S2 * 0.33; // avlu dış kenarı
         mosque(lg, lc, 0, mz, S2, {
           wall: SM('bmWall', '#ddd6c8', 0.45), drumN: 28, domeR: 11.75 * k, H: 19.5 * k / 0.75, courtyard: 1, doorSide: 1, name: 'Sultanahmet Camii', minaretH: 64 * k, minaretR: 1.0, block: lb,

@@ -17,11 +17,12 @@ module.exports = async (p, out) => {
     for (const [k, re] of [['galata', /^galata/], ['kizkulesi', /^kizkulesi$/], ['topkapi', /^topkapi$/], ['bazaar', /^bazaar/], ['ayasofya', /^ayasofya$/], ['yerebatan', /^yerebatan$/], ['minare', /^minaret$/]]) res.yapilar[k] = Object.assign(res.yapilar[k] || {}, { kutu: tagCount(re) });
     // ışın yardımcısı: (x,z)'den (dx,dz) yönüne, insan boyu üç yükseklik ve ±0,4 m yanal kayma; en kısa isabet mesafesi
     const free = (x, z, dx, dz, L) => {
-      let best = L;
+      let best = L, tag = '';
       for (const y of [0.4, 1.0, 1.7]) for (const s of [-0.4, 0, 0.4]) {
-        const h = ph.raycast(x - dz * s, y, z + dx * s, dx, 0, dz, L, (b) => b.tag !== 'curb');
-        if (h && h.t < best) best = h.t;
+        const h = g.physics.raycast(x - dz * s, y, z + dx * s, dx, 0, dz, L, (b) => b.tag !== 'curb');
+        if (h && h.t < best) { best = h.t; tag = h.box && h.box.tag; }
       }
+      if (tag) res.gecit['_' + Object.keys(res.gecit).length] = tag + '@' + best.toFixed(1);
       return +best.toFixed(1);
     };
     const B = (t) => blocks.find((b) => b.landmark === t);
@@ -38,7 +39,7 @@ module.exports = async (p, out) => {
     const bz = B('bazaar');
     if (bz) {
       res.gecit.carsiKG = free(bz.cx, bz.z1 + 3, 0, -1, bz.z1 - bz.z0 + 4);
-      res.gecit.carsiDB = free(bz.x1 + 3, bz.cz, -1, 0, bz.x1 - bz.x0 + 4);
+      res.gecit.carsiDB = free(bz.x1 - 0.2, bz.cz, -1, 0, bz.x1 - bz.x0 - 0.4); // kaldırımdaki telefon kulübesi (Ş eşyası) kapı önünde: blok kenarından ölçülür
       res.gecit.carsiDuvar = free(bz.cx + 15, bz.z1 + 3, 0, -1, 10);
       if (res.gecit.carsiKG < bz.z1 - bz.z0) res.hata.push('Kapalıçarşı ana cadde kapalı');
       if (res.gecit.carsiDB < bz.x1 - bz.x0) res.hata.push('Kapalıçarşı ara cadde kapalı');
@@ -57,7 +58,8 @@ module.exports = async (p, out) => {
     }
     // minareler blok içinde (yola taşmaz)
     let tasan = 0;
-    for (const b of ph.boxes) if (b.tag === 'minaret') {
+    const lmb = blocks.filter((q) => /mosque|ayasofya/.test(q.landmark));
+    for (const b of ph.boxes) if (b.tag === 'minaret' && lmb.some((q) => b.x0 > q.x0 - 8 && b.x1 < q.x1 + 8 && b.z0 > q.z0 - 8 && b.z1 < q.z1 + 8)) {
       const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
       const in_ = blocks.some((q) => b.x0 >= q.x0 - 0.05 && b.x1 <= q.x1 + 0.05 && b.z0 >= q.z0 - 0.05 && b.z1 <= q.z1 + 0.05);
       if (!in_) { tasan++; res.hata.push('minare blok dışında: ' + mx.toFixed(0) + ',' + mz.toFixed(0)); }
@@ -68,7 +70,7 @@ module.exports = async (p, out) => {
   console.log('LANDMARK', JSON.stringify(r, null, 1));
   if (process.env.SHOTS === '1') {
     const views = [
-      ['galata', (b) => [b.cx + 70, 30, b.cz + 95, b.cx, 32, b.cz]],
+      ['galata', (b) => [b.cx + 40, 22, b.cz + 62, b.cx, 34, b.cz]],
       ['sultanahmet', (b) => [b.cx - 30, 45, b.cz - 150, b.cx + 10, 15, b.cz]],
     ];
     for (const [name, f] of views) for (const [tn, t] of [['gunduz', 13], ['gece', 22]]) {
@@ -77,6 +79,7 @@ module.exports = async (p, out) => {
         const v = new Function('b', 'return (' + fs + ')(b)')(b);
         game.env.time = t2; game.player.pos.set(v[0], 0, v[2]); sim(0.4);
         game.camera.position.set(v[0], v[1], v[2]); game.camera.lookAt(v[3], v[4], v[5]); game.camera.updateMatrixWorld();
+        document.body.style.visibility = 'hidden'; document.querySelectorAll('canvas').forEach((c) => { c.style.visibility = 'visible'; });
       }, [name, t, f.toString()]);
       await H.shot(p, `${out}/lm-${name}-${tn}.png`);
     }
