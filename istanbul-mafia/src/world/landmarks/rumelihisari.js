@@ -35,10 +35,10 @@ export function buildRumeliHisari(g, cols, b, landmarkDoors, landmarkTrees = [])
     [cx - 8, z0 + 4, cx + 2, z0 + 11.2, SLAB], [cx - 4, z0 + 11.2, cx - 2, cz - 2, EARTH],
   ]);
   amphitheater(g, cols, cx - 3, z0 + 11, 0, 4.5, 6, 'rumelihisari');
-  stairs(g, cols, x0 + 6.5, z0 + o + 1.5 + 1.25, 1, 0, 2.5, 10, undefined, 'rumelihisari'); // kuzey sur yoluna
   for (const [k, x, z, s] of [['plane', cx + 6, cz + 10, 1.0], ['plane', cx - 6, cz + 13, 0.9], ['plane', cx + 10, cz + 15, 1.05], ['cypress', cx - 15, z0 + 9, 1.0], ['cypress', cx + 10, z0 + 9, 1.0], ['cypress', cx + 3, cz + 4, 0.9], ['plane', cx + 13, cz - 6, 0.85]]) landmarkTrees.push([k, x, z, s]);
   // ---- surlar (doğu duvarında deniz kapısı) ----
   const t = 3, h = 10, gw = 5, o = 1.5;
+  stairs(g, cols, x0 + 6.5, z0 + o + 1.5 + 1.25, 1, 0, 2.5, 10, undefined, 'rumelihisari'); // kuzey sur yoluna
   wall(g, cols, stB, x0 + o, z0 + o, x1 - o, z0 + o, h, t, true);
   wall(g, cols, stB, x0 + o, z1 - o, x1 - o, z1 - o, h, t, true);
   wall(g, cols, stB, x0 + o, z0 + o, x0 + o, z1 - o, h + 3, t, true); // kara yönü yüksek (yamaç)

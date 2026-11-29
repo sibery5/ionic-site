@@ -130,7 +130,7 @@ export function mosque(I, ctx, w, d) {
   const r = ctx.rng;
   for (let i = 0; i < (big ? 6 : 2); i++) I.npc(ctx, 'resident', r.float(-w / 3, w / 3), r.float(-d / 3, d / 4), Math.PI, { look: { ...randomLook(r, 'civilian'), gender: 'm', hat: 'none' } });
   ctx.peaceful = true;
-  I.game.ui.notify('Burası ibadethane. Silahlar kılıfında.', 'info');
+  if (!I._warming) I.game.ui.notify('Burası ibadethane. Silahlar kılıfında.', 'info'); // yükleme ekranındaki ısıtmada değil
 }
 
 // ---------------- Kapalıçarşı koridoru ----------------
