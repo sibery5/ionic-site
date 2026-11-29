@@ -93,8 +93,8 @@ module.exports = async (p, out) => {
   // ---------- 6) jet füzesi: burun konisinde 1 sn -> kilit, sağ tık -> güdümlü füze ----------
   const j6 = await p.evaluate(() => {
     const g = game, v = window.__j; v.grounded = false;
-    const c = g.vehicles.add('sedan', 946, -700, 0); c.parked = true;
-    const P = new THREE_V(946, 120, -1000), hold1 = () => { v.pos.copy(P); v.V.set(0, 0, 0); const d = new THREE_V(c.pos.x - P.x, c.pos.y + 0.8 - P.y, c.pos.z - P.z).normalize(); v.q.setFromUnitVectors(new THREE_V(0, 0, 1), d); v.mesh.quaternion.copy(v.q); };
+    const c = g.vehicles.add('sedan', 940, -560, 0); c.parked = true; c.owned = true; c.mission = 'prop'; // uzakta silinmesin
+    const P = new THREE_V(940, 120, -860), hold1 = () => { v.pos.copy(P); v.V.set(0, 0, 0); const d = new THREE_V(c.pos.x - P.x, c.pos.y + 0.8 - P.y, c.pos.z - P.z).normalize(); v.q.setFromUnitVectors(new THREE_V(0, 0, 1), d); v.mesh.quaternion.copy(v.q); };
     let tLock = -1, t = 0;
     sim(2, () => { hold1(); t += 1 / 30; if (tLock < 0 && v.lock && v.lock.on === c) tLock = t; });
     const n0 = (v.guided || []).length; v.misT = 0;
