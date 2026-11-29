@@ -179,7 +179,8 @@ function mountainGrass(M, q) {
         vGC = mix(vec3(0.075, 0.15, 0.03), vec3(0.12, 0.17, 0.045), gh(cell + 5.7));`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip; varying vec3 vGC;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGC * mix(0.45, 1.25, vTip);');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGC * mix(0.45, 1.25, vTip);')
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); // arka yüz de yukarı bakar
   };
   mat.envMapIntensity = 0.3;
   mat.customProgramCacheKey = () => 'mountainGrass';

@@ -604,7 +604,9 @@ export function grassField(maskTex, radius = 34, spacing = 0.55) {
         vShade = 0.75 + rr * 0.4;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vShade;');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vShade;')
+      // [A4] çift yüzlü düzlemin arka yüzünde normal aşağı dönüyor, öbekler kapkara "X" görünüyordu: normal her iki yüzde yukarı
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
   };
   mat.envMapIntensity = 0.35;
   mat.customProgramCacheKey = () => 'grassField';
