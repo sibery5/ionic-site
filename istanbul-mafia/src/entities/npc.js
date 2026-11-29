@@ -700,10 +700,10 @@ export class NPC extends Actor {
   }
 
   // Kuşatma noktası: hedefin yanına (grup merkezine dik)
-  findFlank(t) {
+  findFlank(t, lat = 13, fwd = 5) {
     const dx = this.pos.x - t.pos.x, dz = this.pos.z - t.pos.z, l = Math.hypot(dx, dz) || 1;
     const side = this.side;
-    const fx = t.pos.x + (-dz / l) * side * 13 + (dx / l) * 5, fz = t.pos.z + (dx / l) * side * 13 + (dz / l) * 5;
+    const fx = t.pos.x + (-dz / l) * side * lat + (dx / l) * fwd, fz = t.pos.z + (dx / l) * side * lat + (dz / l) * fwd;
     probe.set(fx, 0, fz);
     this.game.physics.resolveCircle(probe, 0.5, 0);
     if (Math.abs(probe.x - fx) + Math.abs(probe.z - fz) > 0.1) return null;

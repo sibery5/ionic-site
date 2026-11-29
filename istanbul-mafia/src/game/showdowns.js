@@ -139,8 +139,13 @@ export class Showdowns {
         J.enemies.forEach((n, i) => {
           if (n.dead) return;
           n.engage(p, 0.6 + i * 0.25);
-          // kuşatma: her üç korumadan biri baştan yandan dolaşır (genel YZ'deki %25'lik zar 12 sn'de çoğu kez kuşatma kurmuyordu)
-          if (n !== J.leader && i % 3 === 1) { n.side = i % 2 ? 1 : -1; const f = n.findFlank(p); if (f) { n.tac = 'flank'; n.flankPt = f; n.tacT = 8; } }
+          // kuşatma: her üç korumadan ikisi baştan iki yandan dolaşır (genel YZ'deki %25'lik zar 12 sn'de çoğu kez kuşatma kurmuyordu)
+          // kuşatma noktası engelliyse (bina, su) başka genişlik/yan denenir
+          if (n !== J.leader && i % 3 !== 0) {
+            const s0 = i % 2 ? 1 : -1; let f = null;
+            for (const sd of [s0, -s0]) { n.side = sd; for (const [la, fw] of [[13, 5], [9, 2], [17, 8], [11, -3]]) { f = n.findFlank(p, la, fw); if (f) break; } if (f) break; }
+            if (f) { n.tac = 'flank'; n.flankPt = f; n.tacT = 8; }
+          }
         });
         g.ui.bark(J.leader, 'Baskın var! Sarın etrafını!');
       }
