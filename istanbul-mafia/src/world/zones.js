@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { AIRPORT as AP, MARINA as MR, VILLAS, WATER_Y } from './map.js';
 import { GeoBuilder } from './instancer.js';
+import { buildAirportWorld } from './airport.js'; // [şehir] Ş3
 
 export const ZONE_PROP_DEFS = {
   ctower: () => {
@@ -50,17 +51,7 @@ export const ZONE_PROP_OPTS = {
   yacht: { radius: 600, shadow: true }, cleat: { radius: 120 }, piling: { radius: 300 }, pool: { radius: 400 }, wallStone: { radius: 450, shadow: true },
 };
 
-export function paintAirport(paint) {
-  paint.rect(AP.x0, AP.z0, AP.x1, AP.z1, [0, 0, 255, 0]);
-  const rw = AP.runway, tw = AP.taxiway, ap = AP.apron;
-  paint.rect(rw.x0, rw.z0, rw.x1, rw.z1, [255, 0, 0, 0]);
-  paint.rect(tw.x0, tw.z0, tw.x1, tw.z1, [255, 0, 0, 0]);
-  for (const z of [-455, -700, -930]) paint.rect(tw.x0, z - 7, rw.x0 + 2, z + 7, [255, 0, 0, 0]);
-  paint.rect(ap.x0, ap.z0, tw.x1, ap.z1, [255, 0, 0, 0]);
-  paint.rect(AP.x0, -520, ap.x0 + 10, -490, [255, 0, 0, 0]); // giriş yolu
-  paint.rect(AP.x0 + 5, -470, 890, -410, [255, 0, 0, 0]); // helipad alanı
-  paint.rect(AP.x0 + 4, -770, 870, -725, [0, 255, 0, 0]); // terminal önü
-}
+export { paintAirport } from './airport.js'; // [şehir] Ş3
 export function paintVillas(paint) {
   for (const v of VILLAS) {
     const p = v.plot;
@@ -72,55 +63,9 @@ export function paintVillas(paint) {
   }
 }
 
-export function buildAirport(city) {
-  const P = city.props, cols = city.physics.city;
-  const rw = AP.runway, tw = AP.taxiway;
-  AP.hangars.length = 0; AP.planeSpawns.length = 0; AP.heliSpawns.length = 0;
-  const W = null, Y = new THREE.Color(0xe8b830);
-  const cxr = (rw.x0 + rw.x1) / 2;
-  // pist işaretleri
-  for (let z = rw.z0 + 60; z < rw.z1 - 60; z += 50) city.mark(cxr, z, 0.9, 30, 0, W, 0.005);
-  city.mark(rw.x0 + 1, (rw.z0 + rw.z1) / 2, 0.9, rw.z1 - rw.z0 - 4, 0, W, 0.005);
-  city.mark(rw.x1 - 1, (rw.z0 + rw.z1) / 2, 0.9, rw.z1 - rw.z0 - 4, 0, W, 0.005);
-  for (const [zEnd, dir] of [[rw.z1, -1], [rw.z0, 1]]) {
-    for (let i = 0; i < 8; i++) { const x = rw.x0 + 3 + i * 3.6 + (i >= 4 ? 1.6 : 0); city.mark(x, zEnd + dir * 22, 1.8, 30, 0, W, 0.005); }
-    for (const dx of [-8, 8]) city.mark(cxr + dx, zEnd + dir * 150, 4, 45, 0, W, 0.005);
-  }
-  P.rwyNum.addTRS(cxr, 0, rw.z1 - 52, 0);
-  P.rwyNum2.addTRS(cxr, 0, rw.z0 + 52, Math.PI);
-  for (let z = tw.z0; z < tw.z1; z += 6) city.mark((tw.x0 + tw.x1) / 2, z + 1.5, 0.3, 3.5, 0, Y, 0.005);
-  for (let z = rw.z0 + 5; z < rw.z1; z += 30) for (const x of [rw.x0 - 1.2, rw.x1 + 1.2]) P.rlight.addTRS(x, 0, z, 0);
-  for (let z = tw.z0; z < tw.z1; z += 40) for (const x of [tw.x0 - 0.8, tw.x1 + 0.8]) P.rlight.addTRS(x, 0, z, 0, 0.8, 0.8, 0.8);
-  // hangarlar (açık ağız taksi yoluna, +x)
-  for (let i = 0; i < 3; i++) {
-    const hx = 842, hz = -560 - i * 60;
-    P.hangar.addTRS(hx, 0, hz, Math.PI / 2);
-    for (const s of [-1, 1]) cols.add(hx - 25, hz + s * 14 - 1, hx + 25, hz + s * 14 + 1, 0, 10, 'hangar');
-    cols.add(hx - 26, hz - 14, hx - 24, hz + 14, 0, 14, 'hangar');
-    city.addSign('hangar', hx + 25.2, 10.5, hz, Math.PI / 2, 12, 1.4);
-    AP.hangars.push({ x: hx, z: hz, w: 50, d: 28, door: { x: hx + 26, z: hz }, heading: Math.PI / 2 });
-    AP.planeSpawns.push({ x: hx + 40, z: hz, heading: Math.PI / 2, type: i === 2 ? 'jet' : 'prop' });
-    for (const dz of [-10, 10]) city.mark(hx + 40, hz + dz, 12, 0.3, 0, Y, 0.005);
-  }
-  AP.planeSpawns.push({ x: rw.start.x, z: rw.start.z, heading: Math.PI, type: 'runway' });
-  // helipadlar
-  for (const h of AP.helipads) { P.helipad.addTRS(h.x, 0, h.z, 0); AP.heliSpawns.push({ x: h.x, z: h.z, heading: 0 }); }
-  // terminal (cam cephe) + kule + rüzgâr tulumu
-  city.addZoneBuilding(AP.x0 + 6, -800, 868, -772, 11.2, 4, '#7a8e9c', 0, 0);
-  city.addSign('airport', (AP.x0 + 6 + 868) / 2, 9.0, -771.8, 0, 14, 1.6);
-  AP.terminal = { x0: AP.x0 + 6, z0: -800, x1: 868, z1: -772, door: { x: 838, z: -771 } };
-  P.ctower.addTRS(884, 0, -790, 0); cols.addCircle(884, -790, 2.8, 0, 26, 'ctower'); cols.addCircle(884, -790, 4.4, 26, 30.6, 'ctower');
-  P.windsock.addTRS(rw.x1 + 8, 0, -620, 0); cols.addCircle(rw.x1 + 8, -620, 0.1, 0, 6, 'pole');
-  // perimetre çiti (batı kapısı z -520..-490)
-  city.fenceLine(AP.x0, AP.z0, AP.x1, AP.z0, 'chain', 2.6, 'razor');
-  city.fenceLine(AP.x1, AP.z0, AP.x1, AP.z1, 'chain', 2.6, 'razor');
-  city.fenceLine(AP.x0, AP.z1, AP.x1, AP.z1, 'chain', 2.6, 'razor');
-  city.fenceLine(AP.x0, AP.z0, AP.x0, -522, 'chain', 2.6, 'razor');
-  city.fenceLine(AP.x0, -488, AP.x0, AP.z1, 'chain', 2.6, 'razor');
-  P.booth.addTRS(AP.x0 + 3, 0, -484, -Math.PI / 2); cols.addOBB(AP.x0 + 3, -484, 1.7, 1.7, -Math.PI / 2, 0, 2.7, 'booth');
-  P.barrier.addTRS(AP.x0, 0, -520, Math.PI / 2); addBarrier(city, AP.x0, -520, Math.PI / 2, 0);
-  for (let z = -500; z > -700; z -= 40) { P.lampModern.addTRS(899, 0, z, Math.PI / 2); cols.addCircle(899, z, 0.2, 0, 6.6, 'lamp'); city.addLight(899 - 1.6, 6.4, z, 0xffe6c0, 1); }
-}
+// [şehir] Ş3: havalimanı airport.js'e taşındı (iki pist, yürünebilir terminal, kule, körükler, yolcu uçakları)
+export function buildAirport(city) { buildAirportWorld(city); P_barrier(city); }
+function P_barrier(city) { city.props.barrier.addTRS(AP.x0, 0, -520, Math.PI / 2); addBarrier(city, AP.x0, -520, Math.PI / 2, 0); }
 
 // Bariyer: sabit direk + kırılabilir kol (araç çarpınca kırılır, yayalar üstünden atlar)
 export function addBarrier(city, x, z, rot, y = 0.15) {
