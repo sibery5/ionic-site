@@ -855,7 +855,7 @@ function buildGenericBody(B, S) {
   const { L, W, H, cl } = S;
   // --- alt gövde kabuğu (çamurluk kavisleriyle) + koyu alt taban ---
   const arches = S.arches.map((z) => ({ z, r: S.archR, y: S.archY })).sort((a, b) => a.z - b.z);
-  const shell = bodyShell(S), closedCab = !S.open && S.st !== 'bus' && S.st !== 'truck';
+  const shell = bodyShell(S), closedCab = !S.open && S.st !== 'truck';
   if (closedCab) cabinLid(shell, S); // B.p'den önce: etiket aralıkları üçgen sayısına göre tutulur
   B.p(shell);
   B.d(bx(W - 0.3, 0.03, L * 0.82, 0, cl + 0.04, 0), 0x0d0d0d);
@@ -1265,7 +1265,7 @@ function buildInterior(B, S, def) {
     B.d(cyl(0.014, 0.012, 0.16, 6, 'y', 0, fl + 0.38, dz + 0.45), 0x101010);
     B.d(rbx(0.05, 0.06, 0.07, 0.02, 0, fl + 0.47, dz + 0.45), 0x222222);
   }
-  const dx = S.st === 'bus' ? W * 0.28 : W * 0.22, sy = b + 0.06, sz = ws - 0.62;
+  const bus = S.st === 'bus', dx = bus ? W * 0.28 : W * 0.22, sy = bus ? b - 0.02 : b + 0.06, sz = ws - 0.62; // [AR] otobüs simidi alçak ve yatık (-1,0 rad)
   // [AR] direksiyon simidi ayrı ağ (T.steerGeo, simit düzleminde, merkez başlangıçta): direksiyon açısıyla döner, eller üstünde (seatDriver)
   const wr = S.st === 'bus' ? 0.24 : 0.18;
   B.d(beam(dx, sy - 0.03, sz + 0.06, dx, sy - 0.12, sz + 0.25, 0.05, 0.05, true), 0x111111);
@@ -1279,7 +1279,7 @@ function buildInterior(B, S, def) {
   const sw = [colorize(new THREE.TorusGeometry(wr, 0.022, 6, 20), 0x0e0e0e), colorize(cyl(0.05, 0.055, 0.06, 12, 'z', 0, 0, 0.02), 0x161616)];
   for (const a of [0, Math.PI, -Math.PI / 2]) sw.push(colorize(beam(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.01, Math.cos(a) * (wr - 0.015), Math.sin(a) * (wr - 0.015), 0, 0.04, 0.014, true), 0x141414));
   // wheel: [x, y, z, yarıçap, eğim]: [B1] sürücünün elleri / [AR] simit pivotu
-  return { driver: [dx, seatY + 0.07, dz], seats, wheel: [dx, sy, sz, wr, -0.45], steerGeo: mergeGeometries(sw) };
+  return { driver: [dx, seatY + 0.07, dz], seats, wheel: [dx, sy, sz, wr, bus ? -1.0 : -0.45], steerGeo: mergeGeometries(sw) };
 }
 
 // ---- özel donanımlar ----
