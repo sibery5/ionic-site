@@ -23,6 +23,7 @@ import { buildPlayerVilla } from './villa.js'; // [villa]
 import { buildAirport, buildMarina, buildVillas, paintAirport, paintVillas, ZONE_PROP_DEFS, ZONE_PROP_OPTS } from './zones.js';
 import { buildHarbor, buildForest, paintLocations, LOCATION_PROP_DEFS, LOCATION_PROP_OPTS } from './locations.js';
 import { buildHighways } from './highways.js'; // [şehir] Ş1
+import { paintCityPlan, buildCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş4
 import { LADDER_GAPS } from './sea_ladders.js'; // [deniz] rıhtım merdiveni hizasında korkuluk boşluğu
 
 export const PALETTE = BPAL;
@@ -235,6 +236,7 @@ export class City {
     paintMilitary(paint);
     paintAirport(paint);
     paintLocations(paint);
+    paintCityPlan(paint); // [şehir]
     paintCoast(paint);
     const maskTex = new THREE.DataTexture(mask, S, S, THREE.RGBAFormat);
     maskTex.magFilter = THREE.LinearFilter; maskTex.minFilter = THREE.LinearMipmapLinearFilter; maskTex.generateMipmaps = true; maskTex.anisotropy = 4;
@@ -428,6 +430,7 @@ export class City {
     buildHarbor(this);
     buildForest(this);
     buildHighways(this); // [şehir] Ş1: E-5 viyadüğü, tüneller, yaya üst geçitleri
+    buildCityPlan(this); // [şehir] Ş4: otogar, stadyum, sanayi sitesi, panolar
     this.coast = buildCoast(this);
     buildSeats(this); // tüm banklar → oturma yerleri (city.seats)
     this.buildLightPools();

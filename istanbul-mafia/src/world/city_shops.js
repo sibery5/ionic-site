@@ -5,6 +5,7 @@
 // en yakın 'cafe'/'food' aramasıyla yer bulduğundan onların sırası/konumu değişmez.
 import { RNG } from '../core/util.js';
 import { DISTRICTS, PROPERTIES } from './map.js';
+import { applyCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş4
 
 // Kurgusal adlar (gerçek marka yok)
 const BAKKAL_NAMES = ['Hüsnü Bakkal', 'Kardeşler Bakkaliyesi', 'Yıldız Bakkal', 'Bereket Bakkal', 'Çınar Bakkal', 'Ümit Gıda', 'Köşe Bakkal', 'Dostlar Bakkaliyesi', 'Saadet Bakkal', 'Mahalle Bakkalı', 'Aydın Bakkal', 'Nur Bakkal', 'Huzur Gıda', 'Bizim Bakkal', 'Lale Bakkal', 'Pınar Bakkal', 'Güven Bakkal', 'Sedef Bakkal'];
@@ -64,17 +65,18 @@ export function placeCityShops(map) {
     const area = (d.x1 - d.x0) * (d.z1 - d.z0);
     // --- bakkal ---
     const bakkals = inD.filter((b) => b.type === 'food' || b.type === 'bakkal');
-    const want = Math.max(2, Math.min(4, Math.round(area / 260000)));
+    const want = Math.max(4, Math.min(8, Math.round(area / 130000))); // [şehir] Ş4: ×2 (eski 2–4)
     let guard = 0;
-    while (bakkals.length < want && guard++ < 6) {
+    while (bakkals.length < want && guard++ < 12) {
       const b = pickSpread(inD.filter((c) => ok(c, 8, 9)), bakkals, 110);
       if (!b) break;
       assign(b, 'bakkal', BAKKAL_NAMES[CITY_SHOPS.bakkal.length % BAKKAL_NAMES.length]);
       bakkals.push(b);
     }
     // --- market (her semtte bir: "iki semtte en az bir" şartını fazlasıyla karşılar) ---
-    if (!inD.some((b) => b.type === 'market')) {
-      const b = pickSpread(inD.filter((c) => ok(c, 15, 11)), bakkals, 90);
+    // [şehir] Ş4: semt başına 2 market (eski 1)
+    for (let m = inD.filter((b) => b.type === 'market').length; m < 2; m++) {
+      const b = pickSpread(inD.filter((c) => ok(c, 15, 11)), [...bakkals, ...CITY_SHOPS.market], 90);
       if (b) assign(b, 'market', MARKET_NAMES[CITY_SHOPS.market.length % MARKET_NAMES.length]);
     }
     // --- kafeler: cephesi geri çekilir, dış masa alanı parselin içinde kalır (kaldırım/yol boş) ---
@@ -89,6 +91,7 @@ export function placeCityShops(map) {
       kafes.push(b);
     }
   }
+  applyCityPlan(map, { makeCafe, list: CITY_SHOPS.kafe }); // [şehir] Ş2/Ş4: semt dokusu, sanayi, bar sokağı, otogar, stadyum
   return CITY_SHOPS;
 }
 
