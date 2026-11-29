@@ -172,6 +172,7 @@ export class Actor {
     }
     this.hp -= dmg;
     this.lastAttacker = attacker;
+    if (attacker && attacker.isPlayer) this.hitByPlayer = true; // kalıcı iz: lastAttacker sonraki (NPC) isabetle ezilir
     if (kind !== 'bleed') this.lastHurtT = 0;
     // vuruş tepkisi: saldırgandan kurbana doğru
     if (attacker && attacker !== this && attacker.pos) {

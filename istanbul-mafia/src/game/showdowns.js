@@ -160,7 +160,7 @@ export class Showdowns {
     } else {
       // taraf seçimi: oyuncunun ilk vurduğu çete düşman olur, diğeri müttefik
       if (!J.chosen) {
-        const hitA = J.a.some((n) => n.lastAttacker === p), hitB = J.b.some((n) => n.lastAttacker === p);
+        const hitA = J.a.some((n) => n.hitByPlayer), hitB = J.b.some((n) => n.hitByPlayer); // lastAttacker değil: çeteler birbirine ateşte, oyuncunun izi aynı karede ezilebilir
         if (hitA || hitB) {
           J.chosen = true;
           const foe = hitA ? J.a : J.b, fr = hitA ? J.b : J.a;
