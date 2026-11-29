@@ -12,6 +12,7 @@ import { buildMall } from './mall.js'; // [şehir]
 import { buildApartment, safehouseSeats } from './home_interior.js'; // [şehir]
 import { windowMaterial, bindLiveOutside, installLiveOutside, liveOutsideTick, liveWindowMats } from './outside_view.js'; // [V2] [YP]
 import { Kit } from './interior_kit.js'; // [şehir]
+import { mhDeferFrame } from '../entities/charMH.js'; // [YP]
 
 const NAMES = {
   apartment: 'Apartman Dairesi', safehouse: 'Güvenli Ev', konak: 'Reis Konağı', gun: 'Silahçı', clothes: 'Butik', food: 'Bakkal', trade: 'Karaborsa',
@@ -73,8 +74,10 @@ export class Interiors {
     // kapı cephesine bağlanır; çizimde şehir aynı kameranın dünya karşılığıyla arkaya çizilir. Küp yakalama yok (ilk giriş işi yok).
     // Şehir dışı yapılar (askeri üs, simgeler) da kapı kaydıyla bağlanır; b.live (villa) kendi [V3] kancasını kullanır.
     if (!b.live) { ctx.liveOut = true; installLiveOutside(g); }
+    if (!this._warming) mhDeferFrame(); // [YP] giriş karesinde yeni insan gövdesi birleştirilmez (dükkâncı ~20-35 ms)
     const builder = b.build || BUILDERS[type] || BUILDERS.apartment; // [villa] binanın kendi iç mekân kurucusu
     ctx.spawn = builder.call(this, ctx) || { x: 0, z: ctx.d / 2 - 1.6 };
+    if (!b.live) normalizeLights(ctx.scene); // [YP] tek ışık düzeni: gölgelendiriciler iç mekânlar arasında ortak (ilk giriş donması)
     if (!b.live) {
       bindLiveOutside(ctx, door);
       scene.background = null; // renkli arka plan çizimde ekranı temizler (three: forceClear) — arkadaki şehri silmesin
@@ -82,6 +85,47 @@ export class Interiors {
     }
     if (b.persist) b._ctx = ctx;
     return ctx;
+  }
+
+  // [YP] İlk giriş donması: her iç mekân farklı sayıda ışık kullanıyordu → her ilk girişte 12-13 yeni gölgelendirici (~300 ms).
+  // Işıklar tek düzene getirildi (normalizeLights); yükleme ekranında örnek iç mekânlar kurulup bu düzende derlenir
+  // (render hedefi oyundaki gibi ara tampon: renk uzayı/ton eşleme anahtarı aynı olsun). Oyuncu gövdesi oyun başında (warmPlayer).
+  warm() {
+    const g = this.game, t0 = performance.now(), r = g.renderer;
+    this.warmScenes = [];
+    this._warming = true;
+    const want = ['apartment', 'kafe', 'police', 'clothes', 'gun', 'bank', 'cafe', 'bakkal'];
+    for (const type of want) {
+      const door = g.city.doors.find((d) => d.building && d.building.type === type && !d.building.persist && !d.building.live);
+      if (!door) continue;
+      try {
+        const n0 = g.npcs.list.length;
+        const ctx = this.prepare(door);
+        // kurucunun eklediği dükkâncı/kişiler: gövdeleri sahnede kalır (iç ışıkta derlensin), listeden çıkar
+        for (const n of g.npcs.list.splice(n0)) { if (n.model && n.model.root) ctx.scene.add(n.model.root); }
+        // silah modelleri (oyuncu/polis elindeki ve vitrindeki): ilk sahnede bir kez, iç ışıkta derlensin
+        if (!this.warmScenes.length) for (const id of WEAPON_ORDER) { try { const m = id !== 'fists' && buildWeaponModel(id); if (m) ctx.scene.add(m); } catch (e) { /* model yok */ } }
+        // etkin sahne yapılır: savaş/parçacık sistemleri namlu ışıklarını sahneye ekler (ışık sayısı oyundaki gibi olsun)
+        g.setActiveScene(ctx.scene);
+        r.setRenderTarget(g.composer.readBuffer);
+        r.compile(ctx.scene, g.camera);
+        r.setRenderTarget(null);
+        this.warmScenes.push(ctx.scene);
+      } catch (e) { console.warn('iç mekân ısıtma', type, e); r.setRenderTarget(null); }
+    }
+    g.setActiveScene(g.scene);
+    this._warming = false;
+    this.warmMs = Math.round(performance.now() - t0);
+  }
+  // Oyuncu gövdesinin iç mekân ışığındaki gölgelendiricileri (oyun başında bir kez; gövde yeniden kurulursa yeniden)
+  warmPlayer() {
+    const g = this.game, root = g.player && g.player.model && g.player.model.root, sc = this.warmScenes && this.warmScenes[0];
+    if (!root || !sc || this._warmRoot === root) return;
+    const par = root.parent, r = g.renderer;
+    try { g.setActiveScene(sc); sc.add(root); r.setRenderTarget(g.composer.readBuffer); r.compile(sc, g.camera); } catch (e) { console.warn('oyuncu ısıtma', e); }
+    r.setRenderTarget(null); if (par) par.add(root); else sc.remove(root);
+    g.setActiveScene(g.scene);
+    this._warmRoot = root;
   }
 
   exit() {
@@ -278,6 +322,19 @@ export class Interiors {
     };
     ctx.interact.push(it);
   }
+}
+
+// [YP] Işık düzeni: 1 yarıküre + IC_POINTS nokta ışık. Eksikse sönük (0 şiddet) ışık eklenir, fazlaysa en zayıflar kapatılır.
+// three.js gölgelendirici anahtarı ışık sayısını içerir; sayı sabitse bir iç mekânda derlenen program hepsinde kullanılır.
+const IC_POINTS = 8;
+function normalizeLights(scene) {
+  const pts = [], hemis = [];
+  scene.traverse((o) => { if (o.isPointLight && o.visible) pts.push(o); else if (o.isHemisphereLight && o.visible) hemis.push(o); });
+  pts.sort((a, b) => b.intensity - a.intensity);
+  for (let i = IC_POINTS; i < pts.length; i++) pts[i].visible = false;
+  for (let i = pts.length; i < IC_POINTS; i++) { const l = new THREE.PointLight(0xffffff, 0, 1); l.position.set(0, -50, 0); scene.add(l); }
+  for (let i = 1; i < hemis.length; i++) hemis[i].visible = false;
+  if (!hemis.length) scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5a4a38, 0.6));
 }
 
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h >>> 0; }

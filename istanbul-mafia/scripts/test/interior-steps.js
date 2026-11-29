@@ -21,6 +21,11 @@ module.exports = async (p) => {
       return { U, D };
     };
     const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+    // sarmalayıcı: giriş karesinin kalemleri (BEYIN 1.11)
+    const prof = {};
+    const wrap = (obj, name, label) => { if (!obj || typeof obj[name] !== 'function') return; const f = obj[name]; obj[name] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { prof[label] = (prof[label] || 0) + performance.now() - t; } }; };
+    wrap(g.interiors, 'prepare', 'prepare'); wrap(g.npcs, 'add', 'npcs.add'); wrap(g.missions, 'onEnter', 'missions.onEnter'); wrap(g.ui, 'locationBanner', 'ui.banner');
+    wrap(g.npcs, 'stash', 'npcs.stash'); wrap(g.physics, 'setInterior', 'physics.setInterior');
     const TYPES = ['apartment', 'kafe', 'police', 'bank', 'clothes', 'gun', 'bakkal'];
     let done = 0;
     for (const type of TYPES) {
@@ -30,9 +35,12 @@ module.exports = async (p) => {
       pl.pos.set(door.x, 0, door.z); pl.vy = 0; pl.heading = Math.atan2(-(door.building.door.nx || 0), -(door.building.door.nz || 0)); pl.camYaw = pl.heading + Math.PI;
       frames(15); const base = med(frames(8).D);
       let ctx = null;
-      const R = g.renderer, p0 = R.info.programs.length;
+      const R = g.renderer, p0 = R.info.programs.length, ids0 = new Set(R.info.programs.map((x) => x.id));
+      for (const k in prof) delete prof[k];
       const F = frames(30, (i) => { if (i === 2) ctx = g.interiors.enter(door); });
+      const kalem = Object.entries(prof).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ');
       const yeniProgram = R.info.programs.length - p0;
+      if (!out.ornekProgram) out.ornekProgram = R.info.programs.filter((x) => !ids0.has(x.id)).map((x) => (x.name || '') + '|' + (x.cacheKey || '').slice(0, 160)).slice(0, 4);
       const isik = {}; ctx.scene.traverse((o) => { if (o.isLight) isik[o.type] = (isik[o.type] || 0) + 1; });
       const inMed = med(F.D.slice(15));
       const spike = F.D.map((d, i) => F.U[i] + Math.max(0, d - Math.max(base, inMed)));
@@ -45,7 +53,7 @@ module.exports = async (p) => {
       const E = frames(20, (i) => { if (i === 2) g.interiors.exit(); });
       const spikeE = E.D.map((d, i) => E.U[i] + Math.max(0, d - base));
       out.tipler[type] = {
-        canli: !!(ctx && ctx.liveOut), kayma, yeniProgram, isik: Object.entries(isik).map(([k, v]) => k.replace('Light', '') + v).join(','), sehirCizim: +base.toFixed(1), icCizim: +inMed.toFixed(1),
+        canli: !!(ctx && ctx.liveOut), kayma, yeniProgram, kalem, isik: Object.entries(isik).map(([k, v]) => k.replace('Light', '') + v).join(','), sehirCizim: +base.toFixed(1), icCizim: +inMed.toFixed(1),
         girisSicrama: +Math.max(...spike).toFixed(1), girisGuncelleme: +Math.max(...F.U).toFixed(1), cikisSicrama: +Math.max(...spikeE).toFixed(1), disari: !pl.inInterior,
       };
       done++;
