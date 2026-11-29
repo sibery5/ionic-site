@@ -22,7 +22,7 @@ import { Particles } from './core/particles.js';
 import { CityMap, districtAt, LANDMARKS } from './world/map.js';
 import { Physics } from './world/physics.js';
 import { City, buildBridgesAndIsland } from './world/city.js';
-import { landmarkDoors, buildLandmark } from './world/landmarks.js';
+import { landmarkDoors, buildLandmark, GALATA } from './world/landmarks.js'; // [T] GALATA ölçüleri
 import { Environment } from './world/sky.js';
 import { Animals } from './world/animals.js';
 import { Player } from './entities/player.js';
@@ -380,7 +380,7 @@ class Game {
   setupGalataTop() {
     const lm = this.map.landmarkBlocks.find((b) => b.landmark === 'galata');
     if (!lm) return;
-    const cx = lm.cx, cz = lm.cz, R = 6.5;
+    const cx = lm.cx, cz = lm.cz, R = GALATA.R; // [T] gerçek çap 16,45 m
     this.galata = { cx, cz, R };
     // gövde çarpışmasını daire yaklaşımıyla yeniden kur (üst teras yürünebilir)
     this.physics.city.boxes.forEach((b) => { if (b.tag === 'galata') { b.y1 = -100; b.y0 = -101; } });
