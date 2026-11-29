@@ -15,7 +15,7 @@ module.exports = async (p) => {
     pl.pos.set(831.8, 0.15, -711); sim(0.3);
     A.escMaxY = +walk(Math.PI / 2, 9).toFixed(2); A.escEnd = at();
     // taşıma: merdivende durunca da ilerliyor mu
-    pl.pos.set(836, 1.0, -703); pl.vy = 0; sim(0.2); const x0 = pl.pos.x, y0 = pl.pos.y; sim(3); A.carry = { dx: +(pl.pos.x - x0).toFixed(2), dy: +(pl.pos.y - y0).toFixed(2) };
+    pl.pos.set(836, (Math.floor((836 - 833) / 0.4) + 1) * 0.2 + 0.02, -703); pl.vy = 0; /* basamak üstünde dur */ sim(0.2); const x0 = pl.pos.x, y0 = pl.pos.y; sim(3); A.carry = { dx: +(pl.pos.x - x0).toFixed(2), dy: +(pl.pos.y - y0).toFixed(2) };
     // 3) kapı katından A1 körüğüne (z −780), doğuya yürü
     pl.pos.set(850, 6.05, -780); pl.vy = 0; sim(0.3);
     walk(Math.PI / 2, 6); A.bridge = at();

@@ -170,7 +170,7 @@ export function buildAirportWorld(city) {
   for (const z of DOORS) { gb.box(0.3, 0.8, 4.4, { x: T.x0, z, y: 3.4, color: STEEL, metal: 0.5, rough: 0.4 }); box(T.x0 - 0.15, z - 2.2, T.x0 + 0.15, z + 2.2, 3.4, 4.2, 'glassWall', true); }
   gb.box(0.2, T.h - 4.2, len, { x: T.x0, z: cz, y: 4.2, color: GLASS, rough: 0.05, metal: 0.6 }); box(T.x0 - 0.15, T.z0, T.x0 + 0.15, T.z1, 4.2, T.h, 'glassWall', true);
   // doğu cephesi: zemin katı tam duvar; üst katta köprü ağızları
-  gb.box(0.2, T.mez, len, { x: T.x1, z: cz, color: GLASS, rough: 0.05, metal: 0.6 }); box(T.x1 - 0.15, T.z0, T.x1 + 0.15, T.z1, 0, T.mez, 'glassWall', true);
+  gb.box(0.2, T.mez, len, { x: T.x1, z: cz, color: GLASS, rough: 0.05, metal: 0.6 }); box(T.x1 - 0.15, T.z0, T.x1 + 0.15, T.z1, 0, T.mez - 0.5, 'glassWall', true); // üst kenar döşeme altında: kapı katında yürüyenin ayağına takılmasın
   for (const [za, zb] of wallRuns(GATES.map((z) => [z - 1.4, z + 1.4]), T.z0, T.z1)) { gb.box(0.2, T.h - T.mez, zb - za, { x: T.x1, z: (za + zb) / 2, y: T.mez, color: GLASS, rough: 0.05, metal: 0.6 }); box(T.x1 - 0.15, za, T.x1 + 0.15, zb, T.mez, T.h, 'glassWall', true); }
   for (const z of GATES) { gb.box(0.25, T.h - T.mez - 2.6, 2.8, { x: T.x1, z, y: T.mez + 2.6, color: GLASS, rough: 0.05, metal: 0.6 }); box(T.x1 - 0.15, z - 1.4, T.x1 + 0.15, z + 1.4, T.mez + 2.6, T.h, 'glassWall', true); }
   for (const zz of [T.z0, T.z1]) { gb.box(T.x1 - T.x0, T.h, 0.4, { x: (T.x0 + T.x1) / 2, z: zz, color: 0xc9ccd0, rough: 0.6 }); box(T.x0, zz - 0.2, T.x1, zz + 0.2, 0, T.h, 'termWall'); }
@@ -248,6 +248,7 @@ export function buildAirportWorld(city) {
     box(bx0, gz - 1.3, bx1 + 1.6, gz + 1.3, by - 0.5, by, 'bridgeDeck'); // yürünebilir taban
     for (const s of [-1, 1]) box(bx0, gz + s * 1.3 - 0.06, bx1 + 1.6, gz + s * 1.3 + 0.06, by, by + 2.3, 'rail', true);
     box(bx0, gz - 1.3, bx1 + 1.6, gz + 1.3, by + 2.2, by + 2.5, 'bridgeRoof');
+    box(bx1 + 1.6, gz - 1.3, bx1 + 1.8, gz + 1.3, by, by + 2.3, 'planeDoor', true); // körük ağzı uçak kapısına dayalı: boşluğa düşülmez
     AP.gates.push({ name: 'A' + (i + 1), x: bx1 + 1.6, z: gz, y: by });
     if (i === 3) return; // A4 boş (uçak bekleniyor)
     // uçak: burun terminale (−x), kapı köprü ağzında
