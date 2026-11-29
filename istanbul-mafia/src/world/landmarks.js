@@ -269,7 +269,7 @@ export function buildLandmark(type, b, cols) {
       const extra = buildGalata(g, cols, b, landmarkDoors); // [T] landmarks/galata.js
       mergeByMaterial(g);
       for (const m of extra) g.add(m);
-      g.userData.tris = triCount(g);
+      g.userData.tris = triCount(g); g.userData.landmark = type;
       return g;
     }
     case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
@@ -366,6 +366,6 @@ export function buildLandmark(type, b, cols) {
       return null;
   }
   mergeByMaterial(g);
-  g.userData.tris = triCount(g);
+  g.userData.tris = triCount(g); g.userData.landmark = type;
   return g;
 }

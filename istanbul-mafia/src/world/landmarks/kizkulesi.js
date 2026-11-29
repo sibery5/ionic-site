@@ -91,6 +91,8 @@ export function buildKizKulesi(group, cols) {
   add(g, new THREE.SphereGeometry(0.2, 8, 6), GOLD(), tx, 26.9, tz, false);
   cols.add(tx - s / 2, tz - s / 2, tx + s / 2, tz + s / 2, 0, 27, 'kizkulesi');
   mergeByMaterial(g);
+  let t = 0; g.traverse((m) => { if (m.isMesh) t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
+  g.userData.tris = Math.round(t); g.userData.landmark = 'kizkulesi';
   group.add(g);
   return g;
 }
