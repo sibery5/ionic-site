@@ -317,7 +317,8 @@ export class UI {
     if (this.bigT > 0) { this.bigT -= dt; if (this.bigT <= 0) H.bigmsg.classList.remove('show'); }
     if (this.wheelT > 0) { this.wheelT -= dt; if (this.wheelT <= 0) H.wheel.classList.remove('show'); }
     // hız göstergesi
-    const veh = p.vehicle;
+    // [VL] uçarken (helikopter/uçak) eski araç göstergesi gizli: hız/irtifayı uçuş HUD'u (reticle.js) çizer
+    const veh = p.vehicle && p.vehicle.kind !== 'air' ? p.vehicle : null;
     if (S.veh !== !!veh) { S.veh = !!veh; H.speedo.classList.toggle('show', !!veh); }
     if (veh) {
       const kmh = Math.round(Math.abs(veh.fs) * 3.6);
@@ -328,7 +329,7 @@ export class UI {
       if (!this.speedoDial) this.speedoDial = new Speedo(H.speedo);
       this.speedoDial.update(veh);
     }
-    const stShow = p.stamina < 99 && !veh;
+    const stShow = p.stamina < 99 && !p.vehicle;
     if (S.stShow !== stShow) { S.stShow = stShow; H.stamina.classList.toggle('show', stShow); }
     const stq = Math.round(p.stamina);
     if (stShow && S.stq !== stq) { S.stq = stq; H.staminaBar.style.transform = `scaleX(${stq / 100})`; }

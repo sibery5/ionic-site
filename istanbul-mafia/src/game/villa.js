@@ -159,7 +159,7 @@ export class VillaGame {
     for (const [k, [x, z, h]] of INSIDE_POSTS.entries()) {
       if (only !== undefined && k !== only) continue;
       let n = N[k];
-      if (n && n.dead) { if (!n.diedAt) n.diedAt = this.t || 0; if ((this.t || 0) - n.diedAt < 180) continue; n = N[k] = null; }
+      if (n && n.dead) { if (!n.diedAt) n.diedAt = this.t || 0; if ((this.t || 0) - n.diedAt < 180 && !(this.awayAt > n.diedAt)) continue; /* [VL] oyuncu bu arada uzaklaştıysa yenisi hazır */ n = N[k] = null; }
       if (n) { // yeniden kullan
         n.pos.set(x, 0, z); n.heading = h; n.faceYaw = h; n.state = 'guard'; n.target = null; n.path = []; n.cur = null; n.inInterior = ctx;
         if (g.npcs.list.indexOf(n) < 0) { g.npcs.list.push(n); g.npcs.group.add(n.model.root); }
@@ -288,11 +288,25 @@ export class VillaGame {
   updateGuards(dt, p, pp, dG, near) {
     const g = this.g;
     // ölen koruma 3 dk sonra bekçi kulübesinden gelen yenisiyle değişir (oyuncu içerideyken bekler)
+    // [VL] "korumalar her zaman villada": ölüm/tutuklanma sonrası (main.respawnAt görev dışı tüm NPC'leri siler) koruma listeden
+    // düşüyor ama burada canlı sayıldığından hiç yenilenmiyordu (vlguard: 10 senaryonun 6'sında 0 koruma). Listeden düşen koruma
+    // hemen, oyuncu villadan uzaktayken (görmüyorken) ölen ya da görevinden uzaklaşan koruma da hemen yerine konur;
+    // oyuncu yakındayken ölen koruma 3 dk sonra bekçi kulübesinden gelir.
+    const L = g.npcs.list, away = Math.hypot(pp.x - V.cx, pp.z - V.cz) > 200;
+    if (away && !p.inInterior) this.awayAt = this.t;
     for (let i = 0; i < this.guards.length; i++) {
       const n = this.guards[i];
-      if (!n || !n.dead) continue;
+      if (p.inInterior) break; // iç mekânda şehir listesi saklıdır (g.npcs.saved)
+      if (!n || (!n.dead && L.indexOf(n) < 0)) { if (n) g.npcs.remove(n); this.postGuard(i, away ? null : { x: 129.8, z: -778.4 }); this.respawns = (this.respawns || 0) + 1; continue; }
+      if (!n.dead) {
+        const out = n.pos.x < V.x0 - 15 || n.pos.x > V.x1 + 15 || n.pos.z < V.z0 - 15 || n.pos.z > V.z1 + 15;
+        if (away && (out || n.state === 'attack' || n.state === 'follow')) { // yerinde sıfırla (gövde yeniden kurulmaz)
+          const o = this.posts[i]; n.pos.set(o.x, 0, o.z); n.vy = 0; n.target = null; n.leader = null; n.path = []; n.state = n.restState(); n.sync();
+        }
+        continue;
+      }
       if (!n.diedAt) n.diedAt = this.t;
-      if (this.t - n.diedAt > 180 && !p.inInterior) { this.postGuard(i, { x: 129.8, z: -778.4 }); this.respawns = (this.respawns || 0) + 1; }
+      if (this.t - n.diedAt > 180 || away) { g.npcs.remove(n); this.postGuard(i, away ? null : { x: 129.8, z: -778.4 }); this.respawns = (this.respawns || 0) + 1; }
     }
     const night = g.env && g.env.nightFactor > 0.45;
     for (const n of this.guards) {
