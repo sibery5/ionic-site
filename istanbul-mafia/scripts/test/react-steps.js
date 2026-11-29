@@ -19,7 +19,7 @@ module.exports = async (p, out) => {
     pl.giveWeapon('ak', 500); pl.setWeapon('ak');
     const def = pl.wdef, sp0 = def.spread; def.spread = 0;
     const f = { x: Math.sin(pl.camYaw), z: Math.cos(pl.camYaw) };
-    const mk = (hp = 100000) => { const n = g.npcs.add('gang', pl.pos.x + f.x * 7, pl.pos.z + f.z * 7, null, { state: 'idle', heading: pl.camYaw + Math.PI }); n.maxHp = n.hp = hp; n.helmet = 0; return n; };
+    const mk = (hp = 100000) => { const n = g.npcs.add('gang', pl.pos.x + f.x * 7, pl.pos.z + f.z * 7, null, { state: 'idle', heading: pl.camYaw + Math.PI }); n.maxHp = n.hp = hp; n.helmet = 0; n.armor = 0; n.vest = false; if (n.model._vest) n.model._vest.visible = false; return n; }; // yeleksiz hedef: çeteye %10 yelek düşüyor, plaka hasarı ~%70 emip irkilmeyi kısıyordu
     const shoot = (n, h) => { pl.fireCd = 0; pl.reloadT = 0; pl.weapons.ak.mag = 30; pl.bloom = 0; const o = pl.pos.clone(); o.y += 1.45; const d = n.pos.clone(); d.y += h; d.sub(o).normalize(); pl.tryFire(o, d); return d; };
     const res = {};
     // gövde: geri savrulma mesafesi + gövde irkilmesi (yay) tepe değeri
