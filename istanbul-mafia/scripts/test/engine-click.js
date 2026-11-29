@@ -14,7 +14,7 @@ function readWav(f) {
   return { x, sr };
 }
 const out = {};
-for (const f of fs.readdirSync(dir).filter((f) => f.startsWith('drive_') && f.endsWith('.wav'))) {
+for (const f of fs.readdirSync(dir).filter((f) => f.startsWith('drive') && f.endsWith('.wav'))) {
   const { x, sr } = readWav(path.join(dir, f));
   const W = Math.floor(sr / 1000), nW = Math.floor(x.length / W), pk = new Float32Array(nW), rm = new Float32Array(nW);
   for (let w = 0; w < nW; w++) { let p = 0, q = 0; for (let i = w * W + 2; i < (w + 1) * W; i++) { const d = x[i] - 2 * x[i - 1] + x[i - 2]; p = Math.max(p, Math.abs(d)); q += d * d; } pk[w] = p; rm[w] = Math.sqrt(q / W); }

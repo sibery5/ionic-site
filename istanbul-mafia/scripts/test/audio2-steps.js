@@ -13,6 +13,7 @@ module.exports = async (p) => {
   await p.waitForTimeout(300);
   // ONLY=gun_,engine_ : yalnız adı bunlardan biriyle başlayan sesleri çiz (hızlı ölçüm turu); FAST=1: sızıntı/siren adımlarını atla
   const only = (process.env.ONLY || '').split(',').filter(Boolean);
+  if (only.length) await p.evaluate(() => { game.loop = () => {}; }); // [AR] hedefli ölçümde oyun döngüsü durur (suspend/resume ana iş parçacığını beklemesin)
   const names = (await p.evaluate(() => Object.keys(game.audio.sfxLab.renders))).filter((n) => !only.length || only.some((o) => n.startsWith(o)));
   const fails = [];
   const rows = [];

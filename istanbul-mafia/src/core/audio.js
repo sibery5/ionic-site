@@ -6,8 +6,6 @@
 
 import { installSfx } from './sfx/index.js';
 import { addRender } from './sfx/lab.js';
-// [deniz] D7: motor ses sınıfı -> vites kesmesi bankası
-const SHIFT_K = { car: 'car', sport: 'sport', v8: 'v8', small: 'small', moto: 'moto', old: 'old', diesel: 'old', truck: 'old' };
 import { ENGINE_SYN, makeEngineBank } from './sfx/engine.js';
 
 // Motor ses sınıfları: base/span rölanti ve devir aralığı (Hz), h2 alt harmonik, fire ateşleme titreşimi çarpanı,
@@ -510,17 +508,15 @@ export class AudioEngine {
     this._skidT = this.ctx.currentTime;
     if (dirt) { this.loop('gravel', { type: 'bandpass', freq: 1100, q: 0.9, lfoRate: 9, lfoDepth: 500 }); this.loopGain('gravel', Math.min(0.3, amount * 0.25 + speed * 0.012), 0.08); }
   }
-  // vites değişimi: debriyaj tıkırtısı + kısa emme
+  // vites değişimi: debriyaj tıkırtısı + kısa emme (2.0.0 sesi; [AR] 3.1: D7'nin örneklenmiş "kesme"si kaldırıldı — sahibin isteği;
+  // kare dalga 3 ms saldırıyla çıtlıyordu: üçgen dalga + 10 ms saldırı, gürültü bandı 1800 -> 1100 Hz)
   gearShift(up = true, kind = 'car') {
     if (!this.ctx || kind === 'bike') return;
     this._countSfx('gearShift');
-    // [deniz] D7: önceden örneklenmiş vites kesmesi (ateşleme kesilir + şanzıman tıkı); bank hazır değilse eski kısa ses
-    const B = this._bank, k = SHIFT_K[kind] || 'car', L = B && B[(up ? 'shiftU_' : 'shiftD_') + k];
-    if (L) { this._playBank(L, undefined, undefined, 0, 0.06, 0.5, 1); return; }
     const o = this.spatial(undefined, undefined, 0, 0.05); if (!o) return;
     const t = this.ctx.currentTime;
-    this.osc(o.node, t, { freq: up ? 160 : 120, freq2: up ? 90 : 160, dur: 0.07, type: 'square', gain: 0.035 });
-    this.nz(o.node, t, { dur: 0.05, freq: 1800, q: 2, type: 'bandpass', gain: 0.06 });
+    this.osc(o.node, t, { freq: up ? 160 : 120, freq2: up ? 90 : 160, dur: 0.08, type: 'triangle', gain: 0.035, attack: 0.01 });
+    this.nz(o.node, t, { dur: 0.06, freq: 1100, q: 1.5, type: 'bandpass', gain: 0.045, attack: 0.008 });
   }
   // [deniz] D2: köprü genleşme derzi: ön ve arka dingil ayrı ayrı (aralık = dingil mesafesi / hız), boğuk lastik darbesi + hafif metal
   bridgeJoint(speed = 10, wb = 2.7) {
@@ -537,7 +533,6 @@ export class AudioEngine {
   turbo(k = 1) {
     if (!this.ctx) return;
     this._countSfx('turbo');
-    if (this._bank && this._bank.blowoff) { this._playBank(this._bank.blowoff, undefined, undefined, 0, 0.1, 0.32 * k, 1); return; } // [deniz] D7: kelebek vana titremeli boşaltma
     const o = this.spatial(undefined, undefined, 0, 0.1); if (!o) return;
     const t = this.ctx.currentTime;
     this.nz(o.node, t, { dur: 0.38, freq: 3200, q: 3, type: 'bandpass', gain: 0.22 * k, sweep: 1400 });
@@ -547,8 +542,6 @@ export class AudioEngine {
   exhaustPops(kind = 'sport', k = 1) {
     if (!this.ctx) return;
     this._countSfx('exhaustPops');
-    const BF = this._bank && this._bank['bfire_' + (kind === 'v8' || kind === 'moto' ? kind : 'sport')];
-    if (BF) { this._playBank(BF, undefined, undefined, 0, 0.14, 0.7 * k, 1); return; } // [deniz] D7: egzozda yanma + çıtırtı
     const o = this.spatial(undefined, undefined, 0, 0.12); if (!o) return;
     const t0 = this.ctx.currentTime, n = 2 + Math.floor(Math.random() * (kind === 'v8' ? 3 : 4));
     const f = kind === 'v8' ? 420 : kind === 'moto' ? 900 : 650;
@@ -840,29 +833,32 @@ function driveAt(t) {
   }
   return [Math.max(0.3, 0.97 - (t - 7.4) * 0.45), 0];
 }
-async function renderDrive(kind) {
+// v20: 2.0.0'ın vites tıkı (kare dalga, 3 ms saldırı) ve patlama düzeyi (0,6 / 1) — karşılaştırma için yalnız bu çizimde
+const shift20 = (E, up) => { const o = E.spatial(undefined, undefined, 0, 0.05), t = E.ctx.currentTime;
+  E.osc(o.node, t, { freq: up ? 160 : 120, freq2: up ? 90 : 160, dur: 0.07, type: 'square', gain: 0.035 }); E.nz(o.node, t, { dur: 0.05, freq: 1800, q: 2, type: 'bandpass', gain: 0.06 }); };
+async function renderDrive(kind, v20) {
   const sr = 44100, len = 10, oc = new OfflineAudioContext(1, sr * len, sr);
   const E = Object.create(AudioEngine.prototype);
   Object.assign(E, { ctx: oc, loops: {}, rpmPrev: 0, load: 0, engineNode: null, _engOptsT: 0, listener: { x: 0, z: 0 } });
   E.sfx = oc.createGain(); E.sfx.connect(oc.destination); E.reverb = oc.createGain(); E.reverb.gain.value = 0; E.reverb.connect(oc.destination);
   E.noiseBuf = E.makeNoise(2); E.brownBuf = E.makeBrown(3);
-  if (E._driveBankHook) E._driveBankHook(kind);
+  E._popK = v20 ? 0 : 0.3; // [AR] vehicles.js POP_K (3.1); 2.0/3.0: 0,6 ve 1
   const o = { kind, gear: 1, throttle: 0, speed: 0, surface: 'concrete' };
   let ev = 0;
   const step = (t) => {
     const [r, th] = driveAt(t);
     while (ev < DRIVE_EV.length && t >= DRIVE_EV[ev][0]) {
       const e = DRIVE_EV[ev++][1];
-      if (e === 'up') { o.gear++; E.gearShift(true, kind); if (kind === 'sport') E.exhaustPops('sport', 0.6); }
-      else if (e === 'down') { o.gear--; E.gearShift(false, kind); }
-      else { E.turbo(0.6); if (kind === 'sport') E.exhaustPops('sport', 1); }
+      if (e === 'up') { o.gear++; if (v20) shift20(E, true); else E.gearShift(true, kind); if (kind === 'sport') E.exhaustPops('sport', E._popK || 0.6); }
+      else if (e === 'down') { o.gear--; if (v20) shift20(E, false); else E.gearShift(false, kind); }
+      else { E.turbo(0.6); if (kind === 'sport') E.exhaustPops('sport', E._popK || 1); }
     }
     o.throttle = th; o.speed = 3 + t * 4;
     E.setEngine(true, 0.15 + r * 1.05, 0.2, undefined, o);
   };
   step(0);
-  for (let t = 1 / 60; t < len; t += 1 / 60) { const tt = t; oc.suspend(tt).then(() => { step(tt); oc.resume(); }); }
+  for (let t = 0.05; t < len; t += 0.05) { const tt = t; oc.suspend(tt).then(() => { step(tt); oc.resume(); }); }
   const r = await oc.startRendering();
   return { chans: [r.getChannelData(0)], sr };
 }
-for (const k of ['car', 'sport']) addRender('drive_' + k, () => renderDrive(k));
+for (const k of ['car', 'sport']) { addRender('drive_' + k, () => renderDrive(k)); addRender('drive20_' + k, () => renderDrive(k, true)); }
