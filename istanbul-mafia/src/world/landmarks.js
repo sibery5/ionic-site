@@ -13,6 +13,11 @@ import { buildKizKulesi } from './landmarks/kizkulesi.js';
 import { buildAyasofya } from './landmarks/ayasofya.js';
 import { buildTopkapi } from './landmarks/topkapi.js';
 import { buildKapalicarsi } from './landmarks/kapalicarsi.js';
+import { buildOrtakoy } from './landmarks/ortakoy.js';
+import { buildTaksim } from './landmarks/taksim.js';
+import { buildBalat } from './landmarks/balat.js';
+import { buildPierreLoti } from './landmarks/pierreloti.js';
+import { buildRumeliHisari } from './landmarks/rumelihisari.js';
 export { GALATA } from './landmarks/galata.js';
 import { M, SM, MM, LEAD, WIN, GOLD, mergeByMaterial, add, archGeo, place, windowRow, ribDome, drum, semiDome, minaret } from './landmarks/common.js';
 
@@ -131,6 +136,18 @@ function mosque(g, cols, cx, cz, S, opt) {
   // minareler
   const mh = opt.minaretH || S * 0.95;
   for (const [mx, mz, ns] of opt.minarets) minaret(g, cols, cx + mx * S, cz + mz * S, ns === 2 ? mh * 0.86 : mh, opt.minaretMat || wall, opt.minaretR || 1.1, ns || 3);
+  // [T] uzak siluet (LOD): gövde, kubbe, yarım kubbe yerine basık küre, minare gövde + külah, avlu duvarları
+  const far = (geo, mat, x, y, z) => { const m = add(g, geo, mat, x, y, z, true); m.userData.far = true; return m; };
+  far(new THREE.BoxGeometry(S, H, S), wall, cx, H / 2, cz);
+  far(new THREE.CylinderGeometry(R * 1.05, R * 1.05, dh, 12), wall, cx, H + dh / 2, cz);
+  far(new THREE.SphereGeometry(R, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, opt.shallow ? 0.55 : 1, 1), LEAD(), cx, H + dh + 0.5, cz);
+  for (const [dx, dz] of opt.semi || [[1, 0], [-1, 0], [0, 1], [0, -1]]) far(new THREE.SphereGeometry(R * 0.92, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), LEAD(), cx + dx * R * 0.98, H, cz + dz * R * 0.98);
+  for (const [mx, mz, ns] of opt.minarets) {
+    const h2 = ns === 2 ? mh * 0.86 : mh, r2 = opt.minaretR || 1.1, x = cx + mx * S, z = cz + mz * S;
+    far(new THREE.CylinderGeometry(r2 * 0.9, r2 * 1.1, h2, 6), opt.minaretMat || wall, x, h2 / 2, z);
+    far(new THREE.ConeGeometry(r2 * 0.95, h2 * 0.2, 6), LEAD(), x, h2 * 1.1, z);
+  }
+  if (opt.courtyard) { const c2 = cz + opt.courtyard * (S * 0.86), cw = S * 0.9, cd = S * 0.66; far(new THREE.BoxGeometry(cw, 6, cd), wall, cx, 3, c2); }
   // taç kapı (pişmaniye kemerli portal)
   const ds = opt.doorSide || 1;
   const doorZ = cz + ds * (S / 2 + 0.1);
@@ -253,6 +270,25 @@ function buildPalace(g, cols, W, D) {
   ribDome(g, tx, 24.3, tz, 1.9, { ribs: 8, mat: lead });
   windowRow(g, tx, tz, 2.5, 1, 4, 1, 1.2, 3, true);
   cols.add(tx - 2.5, tz - 2.5, tx + 2.5, tz + 2.5, 0, 26, 'clock');
+  // [T] denize bakan rıhtım parmaklığı + yaldızlı iki saltanat kapısı (gerçekte Hazine ve Saltanat kapıları)
+  const fz = D / 2 - 0.6, rail = M('dolRail', { color: 0x1c1f22, metalness: 0.6, roughness: 0.45 }), gold = GOLD();
+  const gates = [-W * 0.27, W * 0.27], GW2 = 3.2;
+  const edges = [-W / 2 + 0.5, ...gates.flatMap((x) => [x - GW2, x + GW2]), W / 2 - 0.5];
+  for (let i = 0; i < edges.length; i += 2) {
+    const a = edges[i], b2 = edges[i + 1], L = b2 - a, m = (a + b2) / 2;
+    add(g, new THREE.BoxGeometry(L, 0.9, 0.6), marble, m, 0.45, fz);
+    add(g, new THREE.BoxGeometry(L, 0.08, 0.08), gold, m, 2.3, fz, false);
+    const bars = []; for (let x = a + 0.2; x < b2; x += 0.3) bars.push(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 4).translate(x, 1.6, fz).toNonIndexed());
+    bars.forEach((q) => q.deleteAttribute('uv')); add(g, mergeGeometries(bars), rail, 0, 0, 0, false);
+    for (let x = a; x <= b2 + 0.01; x += Math.max(4, L / Math.max(1, Math.round(L / 6)))) add(g, new THREE.BoxGeometry(0.7, 2.6, 0.7), marble, x, 1.3, fz);
+    cols.add(a, fz - 0.35, b2, fz + 0.35, 0, 2.4, 'palaceFence');
+  }
+  for (const gx of gates) {
+    for (const sx of [-1, 1]) { add(g, new THREE.BoxGeometry(1.6, 7, 1.6), marble, gx + sx * GW2, 3.5, fz); add(g, new THREE.SphereGeometry(0.5, 10, 8), gold, gx + sx * GW2, 7.5, fz, false); cols.add(gx + sx * GW2 - 0.8, fz - 0.8, gx + sx * GW2 + 0.8, fz + 0.8, 0, 7, 'palaceGate'); }
+    add(g, new THREE.TorusGeometry(GW2 - 0.8, 0.22, 6, 18, Math.PI), gold, gx, 5.0, fz, false);
+    add(g, new THREE.BoxGeometry(GW2 * 2 + 1.6, 0.6, 1.2), marble, gx, 7.0, fz);
+    add(g, new THREE.CylinderGeometry(0.9, 0.9, 0.15, 16).rotateX(Math.PI / 2), gold, gx, 8.0, fz + 0.3, false); // tuğra madalyonu
+  }
   return { doorZ: pd / 2 + 4.2 };
 }
 
@@ -274,24 +310,11 @@ export function buildLandmark(type, b, cols) {
     }
     case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
     case 'topkapi': buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/topkapi.js
-    case 'taksim': {
-      add(g, new THREE.BoxGeometry(W, 0.12, D), SM('taksimFloor', '#b0a796', 0.05), cx, 0.06, cz, false);
-      // Cumhuriyet Anıtı (soyut)
-      add(g, new THREE.BoxGeometry(8, 1.2, 8), stone, cx, 0.6, cz);
-      add(g, new THREE.BoxGeometry(5, 9, 5), white, cx, 5.7, cz);
-      add(g, new THREE.BoxGeometry(6, 1, 6), stone, cx, 10.7, cz);
-      cols.add(cx - 4, cz - 4, cx + 4, cz + 4, 0, 11, 'monument');
-      add(g, new THREE.CylinderGeometry(0.15, 0.2, 24, 8), M('pole', { color: 0xdddddd, metalness: 0.7 }), cx + 18, 12, cz - 12);
-      const flag = add(g, new THREE.PlaneGeometry(9, 6), M('flag', { map: flagTexture(), side: THREE.DoubleSide }), cx + 22.6, 20.5, cz - 12, false);
-      flag.userData.flag = true;
-      g.userData.flag = flag;
-      cols.add(cx + 17.8, cz - 12.2, cx + 18.2, cz - 11.8, 0, 24, 'pole');
-      const akmW = W * 0.8;
-      add(g, new THREE.BoxGeometry(akmW, 14, 12), M('akm', { color: 0x2b2b2b, roughness: 0.4, metalness: 0.4 }), cx, 7, b.z0 + 7);
-      add(g, new THREE.BoxGeometry(akmW * 0.98, 10, 0.2), nightGlowMaterial(0x223344, 0xffd8a0, 0.9), cx, 7, b.z0 + 13.1, false);
-      cols.add(cx - akmW / 2, b.z0 + 1, cx + akmW / 2, b.z0 + 13, 0, 14, 'akm');
-      break;
-    }
+    case 'ortakoy': buildOrtakoy(g, cols, b, landmarkDoors); break; // [T]
+    case 'rumelihisari': buildRumeliHisari(g, cols, b, landmarkDoors); break; // [T]
+    case 'balat': buildBalat(g, cols, b, landmarkDoors); break; // [T]
+    case 'pierreloti': buildPierreLoti(g, cols, b, landmarkDoors, landmarkTrees); break; // [T]
+    case 'taksim': buildTaksim(g, cols, b, landmarkDoors, landmarkTrees, mosque); break; // [T] landmarks/taksim.js
     case 'bluemosque': {
       // [T] Sultanahmet Camii: avlu batıda (At Meydanı), ana yapı doğuda. Yerel çerçevede avlu +z'de kurulur, -π/2 döndürülür.
       // Ölçek k = blok derinliği / gerçek (64 m): kubbe çapı 23,5·k, kubbe tepesi ≈ 43·k, minare 64·k (docs/simgeler.md).
@@ -366,6 +389,20 @@ export function buildLandmark(type, b, cols) {
       return null;
   }
   mergeByMaterial(g);
-  g.userData.tris = triCount(g); g.userData.landmark = type;
+  const farM = g.children.filter((o) => o.userData.far);
+  if (farM.length && LOD_TYPES.has(type)) {
+    // [T] uzak siluet: yakın grup + basit grup, blok merkezinde THREE.LOD (LOD_FAR m'den ötesi siluet)
+    const near = new THREE.Group(), farG = new THREE.Group(), lod = new THREE.LOD();
+    for (const o of [...g.children]) { if (o.userData.far) { o.userData.far = false; farG.add(o); } else near.add(o); }
+    mergeByMaterial(farG);
+    near.position.set(-b.cx, 0, -b.cz); farG.position.set(-b.cx, 0, -b.cz);
+    const nw = new THREE.Group(), fw = new THREE.Group(); nw.add(near); fw.add(farG);
+    lod.addLevel(nw, 0); lod.addLevel(fw, LOD_FAR); lod.position.set(b.cx, 0, b.cz);
+    g.add(lod);
+    g.userData.trisNear = triCount(near); g.userData.trisFar = triCount(farG);
+  } else for (const o of farM) g.remove(o);
+  g.userData.tris = g.userData.trisNear || triCount(g); g.userData.landmark = type;
   return g;
 }
+const LOD_TYPES = new Set(['bluemosque', 'suleymaniye', 'mihrimah']);
+export const LOD_FAR = 380;

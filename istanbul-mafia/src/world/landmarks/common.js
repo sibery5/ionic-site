@@ -29,7 +29,7 @@ export function mergeByMaterial(g) {
   g.updateMatrixWorld(true);
   const buckets = new Map(), keep = [];
   for (const o of g.children) {
-    if (!o.isMesh || o.isInstancedMesh || o.userData.flag) { keep.push(o); continue; }
+    if (!o.isMesh || o.isInstancedMesh || o.userData.flag || o.userData.far) { keep.push(o); continue; }
     let geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
     if (geo.index) geo = geo.toNonIndexed();
     for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);

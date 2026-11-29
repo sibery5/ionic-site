@@ -14,7 +14,7 @@ module.exports = async (p, out) => {
     g.city.group.traverse((o) => { if (o.userData && o.userData.landmark) groups.push(o); });
     for (const o of groups) res.yapilar[o.userData.landmark] = { ucgen: o.userData.tris, cizim: o.children.filter((m) => m.isMesh).length };
     const tagCount = (re) => ph.boxes.filter((b) => re.test(b.tag || '')).length;
-    for (const [k, re] of [['galata', /^galata/], ['kizkulesi', /^kizkulesi$/], ['topkapi', /^topkapi$/], ['bazaar', /^bazaar/], ['ayasofya', /^ayasofya$/], ['yerebatan', /^yerebatan$/], ['minare', /^minaret$/]]) res.yapilar[k] = Object.assign(res.yapilar[k] || {}, { kutu: tagCount(re) });
+    for (const [k, re] of [['galata', /^galata/], ['kizkulesi', /^kizkulesi$/], ['topkapi', /^topkapi$/], ['bazaar', /^bazaar/], ['ayasofya', /^ayasofya$/], ['yerebatan', /^yerebatan$/], ['minare', /^minaret$/], ['ortakoy', /^ortakoy$/], ['rumelihisari', /^rumelihisari$/], ['taksim', /^(monument|akm|tram|pole)$/], ['balat', /^balat/], ['pierreloti', /^loti/]]) res.yapilar[k] = Object.assign(res.yapilar[k] || {}, { kutu: tagCount(re) });
     // ışın yardımcısı: (x,z)'den (dx,dz) yönüne, insan boyu üç yükseklik ve ±0,4 m yanal kayma; en kısa isabet mesafesi
     const free = (x, z, dx, dz, L) => {
       let best = L, tag = '';
@@ -56,6 +56,16 @@ module.exports = async (p, out) => {
       res.gecit.galataSokak = free(gl.cx, gl.z1 + 3, 0, -1, 60);
       if (res.gecit.galataSokak < 10 || res.gecit.galataSokak > 40) res.hata.push('Galata sokağı/kule çarpışması beklenmedik: ' + res.gecit.galataSokak);
     }
+    // Rumeli Hisarı deniz kapısı (doğudan batıya avluya), Pierre Loti tepesi üstünde durulabilir (aşağı ışın)
+    const rh = B('rumelihisari');
+    if (rh) { res.gecit.rumeliKapi = free(rh.x1 - 0.2, rh.cz, -1, 0, 30); if (res.gecit.rumeliKapi < 20) res.hata.push('Rumeli Hisarı kapısı kapalı'); }
+    const pl = B('pierreloti');
+    if (pl) {
+      const h = g.physics.raycast(pl.x0 + 36, 40, pl.cz, 0, -1, 0, 60, (q) => q.tag === 'lotiHill');
+      res.gecit.lotiTepe = h ? +(40 - h.t).toFixed(2) : null;
+      if (!h || Math.abs(40 - h.t - 12) > 0.6) res.hata.push('Pierre Loti tepe yüksekliği: ' + res.gecit.lotiTepe);
+    }
+    for (const o of groups) if (o.userData.trisFar) res.yapilar[o.userData.landmark].uzak = o.userData.trisFar;
     // minareler blok içinde (yola taşmaz)
     let tasan = 0;
     const lmb = blocks.filter((q) => /mosque|ayasofya/.test(q.landmark));

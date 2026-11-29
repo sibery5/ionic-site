@@ -10,7 +10,7 @@ import { M, SM, MM, LEAD, WIN, GOLD, add, archGeo, place, ribDome } from './comm
 const TAU = Math.PI * 2;
 
 // Mazgallı duvar parçası (eksen hizalı): (ax,az)-(bx,bz), yükseklik h, kalınlık t
-function wall(g, cols, mat, ax, az, bx, bz, h, t, merlons) {
+export function wall(g, cols, mat, ax, az, bx, bz, h, t, merlons) {
   const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return;
   const hor = Math.abs(bz - az) < 0.01, mx = (ax + bx) / 2, mz = (az + bz) / 2;
   add(g, new THREE.BoxGeometry(hor ? L : t, h, hor ? t : L), mat, mx, h / 2, mz);
