@@ -309,6 +309,7 @@ export class City {
     const AP = AIRPORT;
     g.fillStyle = '#38393b'; g.fillRect(P(AP.runway.x0), P(AP.runway.z0), (AP.runway.x1 - AP.runway.x0) * ck, (AP.runway.z1 - AP.runway.z0) * ck);
     g.fillRect(P(AP.apron.x0), P(AP.apron.z0), (AP.apron.x1 - AP.apron.x0) * ck, (AP.apron.z1 - AP.apron.z0) * ck);
+    if (AP.runway2) g.fillRect(P(AP.runway2.x0), P(AP.runway2.z0), (AP.runway2.x1 - AP.runway2.x0) * ck, (AP.runway2.z1 - AP.runway2.z0) * ck); // [şehir] Ş3
     g.globalCompositeOperation = 'destination-out';
     for (const [x0, z0, x1, z1] of [[200, -1000, 420, 1000], [-850, 70, 200, 190], [-1000, 820, 1000, 1000]]) g.fillRect(P(x0), P(z0), (x1 - x0) * ck, (z1 - z0) * ck);
     g.globalCompositeOperation = 'source-over';
@@ -355,6 +356,7 @@ export class City {
     const cx = this.camPos.x, cz = this.camPos.z;
     for (const n of this.near) n.update(cx, cz);
     if (this.grass) this.grass.userData.update(this.camPos);
+    if (this.airport) this.airport.update(dt, t); // [şehir] Ş3: iniş/kalkış yapan uçaklar, yürüyen merdiven
   }
   // İsteğe bağlı: ana döngü kamerayı doğrudan bildirebilir (yoksa zemin çiziminden yakalanır)
   updateCamera(cam) { this._extCam = cam; this.update(0, SHARED.uTime.value); }
