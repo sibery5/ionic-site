@@ -291,7 +291,7 @@ export function buildPlayerVilla(city) {
   if (city.addTree) {
     const sp = ['pine', 'plane', 'cypress', 'pine', 'linden'];
     let n = 0;
-    const belt = (x0, z0, x1, z1, step) => { for (let x = x0; x <= x1; x += step) for (let z = z0; z <= z1; z += step) { n++; city.addTree(sp[n % sp.length], x + ((n * 7) % 5 - 2) * 0.35, z + ((n * 3) % 5 - 2) * 0.35, 0.85 + (n % 4) * 0.08); } };
+    const belt = (x0, z0, x1, z1, step) => { for (let x = x0; x <= x1; x += step) for (let z = z0; z <= z1; z += step) { n++; const tx = x + ((n * 7) % 5 - 2) * 0.35, tz = z + ((n * 3) % 5 - 2) * 0.35; const G = VL.gallery; if (tx > G.x0 - 1.5 && tx < G.x1 + 1.5 && tz > G.z0 - 1.5 && tz < G.z1 + 2.5) continue; city.addTree(sp[n % sp.length], tx, tz, 0.85 + (n % 4) * 0.08); } }; // cam galerinin içinde/önünde ağaç yok
     belt(80, -870, 84, -778, 4.4); // batı
     belt(88, -870, 172, -866, 4.6); // kuzey
     belt(88, -779, 112, -776, 4.8); belt(136, -779, 172, -776, 4.8); // güney (kapı boşluğu hariç)

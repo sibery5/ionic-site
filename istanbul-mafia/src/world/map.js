@@ -373,7 +373,7 @@ export class CityMap {
     const gone = new Set();
     for (let i = VILLAS.length - 1; i >= 0; i--) if (inRect(VILLAS[i].x, VILLAS[i].z, P)) { gone.add(VILLAS[i].buildingId); VILLAS.splice(i, 1); }
     for (let i = PROPERTIES.length - 1; i >= 0; i--) if (gone.has(PROPERTIES[i].buildingId)) PROPERTIES.splice(i, 1);
-    this.buildings = this.buildings.filter((bl) => !gone.has(bl.id) && !(inRect((bl.x0 + bl.x1) / 2, (bl.z0 + bl.z1) / 2, P)));
+    this.buildings = this.buildings.filter((bl) => !gone.has(bl.id) && !(bl.x1 > P.x0 && bl.x0 < P.x1 && bl.z1 > P.z0 && bl.z0 < P.z1)); // merkezi dışarıda olup duvarı aşan bina da (galeriye taşan blok)
     this.buildings.forEach((bl, i) => { bl.id = i; });
     for (const v of VILLAS) { const bl = this.buildings.find((x) => x.villaInfo === v); v.buildingId = bl.id; }
     for (const pr of PROPERTIES) if (pr.kind === 'villa') pr.buildingId = VILLAS.find((v) => v.id === pr.id).buildingId;
