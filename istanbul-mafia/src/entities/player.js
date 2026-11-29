@@ -492,7 +492,9 @@ export class Player extends Actor {
         cam.lookAt(_look);
         fov = g.settings.fov / 3; this.zoomNow = 3;
         this.camInit = false; this.camDistNow = 0.5;
-      } else if (this.carCam > 2) {
+      } else if (v.chaseCam) {
+        fov = v.chaseCam(this, cam, dt, g.settings.fov); // [UÇ] helikopter/uçak takip kamerası (aircraft.js)
+    } else if (this.carCam > 2) {
         // kaput / tampon kamerası: kasaya bağlı (yalpa ve burun dalışı hissedilir), bakış serbest
         const ch = v.mesh.userData.chassis, d = v.def;
         v.mesh.updateMatrixWorld();

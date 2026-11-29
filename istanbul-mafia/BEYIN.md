@@ -221,3 +221,8 @@ Standart böyle yükselir. Hedef: iş başına araç çağrısı ve yeniden iş 
   Villa girişinde böylece iki eşzamanlı kurulum çıktı: oda yankı tamponu (setSpace) ve ertelenmiş MH gövdesi.
 - **"Son değer" alanı (lastAttacker) karar için güvenilmez:** çatışmada aynı karede başka isabet ezer; karar için kalıcı iz (hitByPlayer) tut.
 - **Merkez testi taşan kutuyu kaçırır:** parsel temizliğinde dikdörtgen örtüşmesine bak (villaya taşan bina galeri aracını kilitliyordu).
+
+### 3.1 UÇ dersleri (uçuş)
+- **Ortak geçici klasörde aynı adlı betik başka ekibin işini koşturur:** `run.sh` başka oturumca üzerine yazıldı, iki test başka worktree'de koştu. Betiğe ekip adını koy (`uc-run-w24.sh`) ve ilk satırda `cd` hedefini doğrula.
+- **Hizalama "dt/açı" ile yazılınca küçük açılarda anında oturur:** uçağın hız vektörü her karede buruna kilitlendi, süzülüş/sarkma hiç olmadı (irtifa farkı tam 0). Üstel yumuşatma (`1 - exp(-k·dt)`) kullan; "tam 0" ölçüm şüphelidir.
+- **Test oto-pilotu açıya göre sürülmeli:** dikey hıza göre aç-kapa tuş, hizalama gecikmesiyle salınıp uçağı yere çaktı; burun açısına orantılı fare girdisi kararlı. İnişi deneyen testte önce yaklaşma hattında engel olup olmadığına bak (kuzeyden 27 m'de bina vardı).

@@ -46,7 +46,7 @@ module.exports = async (p) => {
       const v = typeof type !== 'string' ? type : g.vehicles.add(type, x, z, h);
       g.enterVehicle(v, true);
       for (const k of keys) hold(k, true);
-      sim(sec, (i) => { if (mouse) { g.input.mouse.left = true; if (i % 15 === 0) g.input.mouse.leftPressed = true; } if (mouse === 'Q' && i % 20 === 0) press('KeyQ'); });
+      sim(sec, (i) => { if (mouse) { g.input.mouse.left = true; if (i % 15 === 0) g.input.mouse.leftPressed = true; } if (mouse === 'Q' && i % 20 === 0) press('KeyR'); // [UÇ] füze R (Q/E dönüş) });
       for (const k of keys) hold(k, false);
       g.input.mouse.left = false;
       return v;

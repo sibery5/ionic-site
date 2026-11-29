@@ -54,7 +54,7 @@ module.exports = async (p, out) => {
   // 3) kilitli füze hareketli araca isabet eder
   const r3 = await p.evaluate(() => {
     const g = game, pl = g.player, h = window.__h, c = window.__c; const hp0 = c.hp; h.misT = 0;
-    press('KeyQ'); let n = 0, minD = 1e9, last = null, gone = -1, lockOn = !!(h.lock && h.lock.on);
+    press('KeyR'); let n = 0, minD = 1e9, last = null, gone = -1, lockOn = !!(h.lock && h.lock.on);
     sim(4, () => { window.__hold(); window.__move(c); window.__aimAt(c); g.input.mouse.right = true; const G = h.guided && h.guided[0]; if (G && G.dist !== undefined) { minD = Math.min(minD, G.dist); last = G.pr.pos.toArray().map((v) => +v.toFixed(1)); const V = G.pr.vel, sp = V.length(), hit = g.physics.raycast(G.pr.pos.x, G.pr.pos.y, G.pr.pos.z, V.x / sp, V.y / sp, V.z / sp, sp / 15); window.__why = hit ? (typeof hit.box === 'string' ? hit.box : hit.box && hit.box.tag) + '@' + hit.t.toFixed(1) : window.__why; } else if (last && gone < 0) gone = n; n++; });
     return { found: !!window.__hp, why: window.__why, hp0, hp1: c.hp, destroyed: !!c.destroyed, minD: +minD.toFixed(1), last, gone, lockOn, car: c.pos.toArray().map((v) => +v.toFixed(1)), heli: h.pos.toArray().map((v) => +v.toFixed(1)) };
   });
@@ -64,7 +64,7 @@ module.exports = async (p, out) => {
     const g = game, pl = g.player, h = window.__h; g.input.mouse.right = false; sim(0.2, () => window.__hold());
     const c = window.__car(160); h.misT = 0; g.input.mouse.right = true;
     sim(0.1, () => { window.__hold(); window.__aimAt(c); }); h.lock.t = 0; h.lock.on = null; h.lock.cand = null; // kilit yok
-    press('KeyQ'); sim(1 / 30, () => window.__hold());
+    press('KeyR'); sim(1 / 30, () => window.__hold());
     const P = g.combat.projectiles, pr = P[P.length - 1]; if (!pr) return { none: true };
     const d0 = pr.vel.clone().normalize();
     sim(0.8, () => { window.__hold(); window.__move(c); h.lock.t = 0; h.lock.cand = null; });
