@@ -409,10 +409,11 @@ export class Aircraft extends Vehicle {
     for (let i = G.length - 1; i >= 0; i--) {
       const m = G[i], pr = m.pr;
       if (P.indexOf(pr) < 0 || !lockAlive(m.T)) { G.splice(i, 1); continue; }
+      if (m.fused) continue; // tapa attı: mermi bu kare patlar, kayıt bir kare kalır (yakınlık okunabilsin)
       const sp = pr.vel.length();
       lockPos(m.T, _lt);
       const dist = _lt.distanceTo(pr.pos);
-      if (dist < 3) { pr.life = 0; G.splice(i, 1); continue; }
+      if (dist < 3) { pr.life = 0; pr.vel.set(0, 0, 0); m.dist = dist; m.fused = true; continue; }
       const tgo = Math.min(2, dist / Math.max(20, sp));
       _lt.x += (m.T.vx || 0) * tgo; _lt.y += (m.T.vy || 0) * tgo; _lt.z += (m.T.vz || 0) * tgo;
       _ld.copy(_lt).sub(pr.pos).normalize();
@@ -426,6 +427,19 @@ export class Aircraft extends Vehicle {
       pr.vel.copy(_lt).multiplyScalar(Math.min(MIS_SPEED * 1.4, sp + 12 * dt));
       pr.mesh.lookAt(pr.pos.x + _lt.x, pr.pos.y + _lt.y, pr.pos.z + _lt.z);
       m.dist = dist;
+      // yakınlık tapası bu karenin yolu boyunca: ~100 m/s'de kare başı ~3,3 m; yalnız kare başında bakınca füze hedefin 3 m'sine
+      // girdiği karede yere/hedefin yanına çarpıp patlıyor (ya da yanından geçiyordu). Yol üstündeki en yakın noktada patlar.
+      lockPos(m.T, _ld);
+      const vx = pr.vel.x * dt, vy = pr.vel.y * dt, vz = pr.vel.z * dt, L2 = vx * vx + vy * vy + vz * vz;
+      if (L2 > 1e-6) {
+        const u = clamp(((_ld.x - pr.pos.x) * vx + (_ld.y - pr.pos.y) * vy + (_ld.z - pr.pos.z) * vz) / L2, 0, 1);
+        const cx = pr.pos.x + vx * u, cy = pr.pos.y + vy * u, cz = pr.pos.z + vz * u;
+        const dc = Math.hypot(_ld.x - cx, _ld.y - cy, _ld.z - cz);
+        if (dc < 3 && u < 1) {
+          const h = this.game.physics.raycast(pr.pos.x, pr.pos.y, pr.pos.z, vx / Math.sqrt(L2), vy / Math.sqrt(L2), vz / Math.sqrt(L2), Math.sqrt(L2) * u);
+          if (!h) { pr.pos.set(cx, cy, cz); pr.life = 0; pr.vel.set(0, 0, 0); m.dist = dc; m.fused = true; }
+        }
+      }
     }
   }
   update(dt) {
