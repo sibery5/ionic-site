@@ -2458,7 +2458,7 @@ export class Vehicle {
     if (isPlayer && sp > 2 && this.kind === 'car' && bridgeJointCrossed(px0, pz0, this.pos.x, this.pos.z)) { const a = g.audio || audio; if (a.bridgeJoint) a.bridgeJoint(sp, (this.T && this.T.wheelbase) || def.len * 0.6); }
     // köprü tabliyesi: yükseklik ve eğim (Boğaz köprüsü ~20 m, Galata 4.2 m)
     if (this.kind === 'car' && !this.sinking && !this.vy && !(this.destroyed && this.pos.y > (this.groundY || 0) + 0.01)) {
-      const by = phys.interiorMode ? null : bridgeHeightAt(this.pos.x, this.pos.z);
+      const by = phys.interiorMode ? null : bridgeHeightAt(this.pos.x, this.pos.z, this.pos.y); // [şehir] y: viyadük katı
       // [dağ] araçlar arazi yüksekliğini hiç okumuyordu (köprü dışı her yer 0): dağa çıkılamıyordu. Arazi bölgesinde yükseklik + eğim
       const th = by === null && !phys.interiorMode && this.pos.x > 900 ? terrainHeight(this.pos.x, this.pos.z) : null;
       this.groundY = by !== null ? by : th !== null ? th : 0;
@@ -2468,7 +2468,7 @@ export class Vehicle {
         const hf = terrainHeight(this.pos.x + fx * L, this.pos.z + fz * L), hb = terrainHeight(this.pos.x - fx * L, this.pos.z - fz * L);
         this.roadPitch = hf !== null && hb !== null ? -Math.atan((hf - hb) / (2 * L)) : 0;
       } else if (by !== null) {
-        const sl = bridgeSlopeAt(this.pos.x, this.pos.z, this._slope || (this._slope = { x: 0, z: 0 }));
+        const sl = bridgeSlopeAt(this.pos.x, this.pos.z, this._slope || (this._slope = { x: 0, z: 0 }), this.pos.y); // [şehir]
         this.roadPitch = -Math.atan(sl.x * Math.sin(this.heading) + sl.z * Math.cos(this.heading));
       } else this.roadPitch = 0;
     }

@@ -1,5 +1,6 @@
 // Bitki örtüsü: çınar, ıhlamur (cadde), servi, fıstık çamı, palmiye (yaprak kartları + rüzgâr), laleli çiçek
 // tarhları, çit (şimşir), oyun parkları ve çeşmeler. Ağaçlar yakın/uzak örnekleyici ile tek çizimde.
+import { propBlocked } from './highway_profile.js'; // [şehir] Ş1
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RNG } from '../core/util.js';
@@ -91,9 +92,11 @@ export function buildVegetation(city) {
   const tree = (k, x, z, s, y = 0.15) => {
     if (!isLand(x, z)) return;
     const ry = rng.float(0, 6.28);
-    inst[k].trunk.addTRS(x, y, z, ry, s, s, s);
     const h = k === 'cypress' ? 0.3 : k === 'palm' ? 0.28 : 0.25 + rng.float(-0.03, 0.03);
-    inst[k].crown.addTRS(x, y, z, ry, s, s, s, col.setHSL(h, k === 'cypress' ? 0.35 : 0.5, (k === 'cypress' ? 0.26 : 0.38) + rng.float(-0.06, 0.06)));
+    const lt = (k === 'cypress' ? 0.26 : 0.38) + rng.float(-0.06, 0.06);
+    if (y < 1 && propBlocked(x, z)) return; // [şehir] viyadük/tünel/üst geçit altında ağaç yok (rastgele sayılar yine çekildi: dizi aynı)
+    inst[k].trunk.addTRS(x, y, z, ry, s, s, s);
+    inst[k].crown.addTRS(x, y, z, ry, s, s, s, col.setHSL(h, k === 'cypress' ? 0.35 : 0.5, lt));
     const tr = k === 'plane' ? 0.45 : 0.25;
     cols.addCircle(x, z, tr * s, y > 1 ? y - 0.5 : 0, y + 4 * s, 'tree');
   };

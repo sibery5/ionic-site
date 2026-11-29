@@ -22,6 +22,7 @@ import { buildBridges, buildMaidensTower, hookLedMeshes } from './bridges.js';
 import { buildPlayerVilla } from './villa.js'; // [villa]
 import { buildAirport, buildMarina, buildVillas, paintAirport, paintVillas, ZONE_PROP_DEFS, ZONE_PROP_OPTS } from './zones.js';
 import { buildHarbor, buildForest, paintLocations, LOCATION_PROP_DEFS, LOCATION_PROP_OPTS } from './locations.js';
+import { buildHighways } from './highways.js'; // [şehir] Ş1
 import { LADDER_GAPS } from './sea_ladders.js'; // [deniz] rıhtım merdiveni hizasında korkuluk boşluğu
 
 export const PALETTE = BPAL;
@@ -424,6 +425,7 @@ export class City {
     this.playerVilla = buildPlayerVilla(this); // [villa] oyuncunun malikânesi
     buildHarbor(this);
     buildForest(this);
+    buildHighways(this); // [şehir] Ş1: E-5 viyadüğü, tüneller, yaya üst geçitleri
     this.coast = buildCoast(this);
     buildSeats(this); // tüm banklar → oturma yerleri (city.seats)
     this.buildLightPools();
