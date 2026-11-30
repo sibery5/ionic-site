@@ -59,3 +59,12 @@ Dolmabahçe (var olan), Ortaköy, Rumeli Hisarı, İstiklal/Taksim, Balat/Fener,
 ## Test (ikinci tur)
 - landmark GEÇTİ (Rumeli kapısı 30 m açık, Pierre Loti tepe 12 m, minare taşması 0; uzak LOD üçgen: Sultanahmet 758, Süleymaniye 522, Mihrimah 368).
 - smoke geçti; collision OK (eksik 0); freeze FZ=crash p95 7 / 5,4 ms, en kötü 21 ms.
+
+## YP (3.1): avlular ve iç mekânlar
+- Avlular `landmarks/courtyard.js`: düz renk çimen kutusu yerine CC0 dokular (çimen, arnavut kaldırımı, kesme taş, sıva/toprak — `assets/tex/KAYNAK.md`, yeni doku indirilmedi).
+  Rumeli Hisarı: kapıdan merkeze taş yol, kulelere toprak yollar, 6 sıralı açık hava tiyatrosu (0,4 m basamak çarpışması), kuzey surunun iç yüzünde sur yoluna çıkan 25 basamaklı merdiven, 7 ağaç,
+  üç büyük kulenin avluya bakan kapısından kule içi (`castle_tower`). Topkapı: taş alay yolu, meydancıklar, toprak yollar.
+- İç mekânlar `game/landmark_interiors.js`: Hisar kulesi (taş, kirişli tavan, ara kat, merdiven, mazgal, top/gülle, meşale), cami (Ayasofya: altın mozaik kubbe, mermer kaplama,
+  dört ayak ve yazısız madalyonlar; diğerleri çini kubbe; kasnak pencereleri, galeri kemerleri, mihrap nişi, minber, kandil halkası, saf çizgili halı; düz tavan kubbe altında açıldı),
+  Kapalıçarşı (basık tonoz, kırmızı-beyaz almaşık kemerler, 16 dükkân cephesi, kurgusal tabelalar), Galata giriş katı (taş salon, vitrinler, asılı kanat maketi).
+- Kız Kulesi'nin kapısı/iç mekânı yok (bu turda eklenmedi).
