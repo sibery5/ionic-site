@@ -2,6 +2,7 @@
 // Savaş YZ'si: tepki gecikmesi, siper arama (bina köşeleri / araçlar), kuşatma, baskılama, mesafe/harekete göre isabet,
 // atış slotları (aynı anda oyuncuya isabetli ateş eden NPC sayısı sınırlı). Siviller: günlük rutinler, kaçma/sinme, laf atma.
 // Kalabalık LOD: uzak NPC'ler daha seyrek güncellenir, 60 m ötesinde animasyon atlanır.
+import { ykLift } from '../world/ground.js'; // [YK]
 import * as THREE from 'three';
 import { outfit, equipKit } from '../game/body.js';
 import { Actor } from './actor.js';
@@ -1565,7 +1566,7 @@ export class NPCManager {
       if (near.length) {
         const [bx, bz, a] = near[Math.floor(Math.random() * near.length)];
         for (const o of this.list) if (o.state === 'sit' && Math.abs(o.pos.x - bx) < 1.5 && Math.abs(o.pos.z - bz) < 1.5) return;
-        const n = this.add('civilian', bx + Math.sin(a) * 0.25, bz + Math.cos(a) * 0.25, null, { state: 'sit' });
+        const n = this.add('civilian', bx + Math.sin(a) * 0.25, bz + Math.cos(a) * 0.25, null, { state: 'sit', y: ykLift(bx, bz) }); // [YK] yokuşta bank kotu
         n.faceYaw = a; n.heading = a; n.routineT = 30 + Math.random() * 60; n.sitting = true;
         return;
       }

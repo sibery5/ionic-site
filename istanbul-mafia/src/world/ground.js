@@ -163,6 +163,10 @@ export function buildingNear(x, z, pad = 1.5) {
 export function liftAt(x, z) {
   if (!YK.active) return 0;
   if (YK.constLift !== null) return YK.constLift;
+  return ykLift(x, z);
+}
+// Kurulumdan sonra da aynı kural (oyun sırasında eşyaya göre konan NPC: bankta oturan vb.)
+export function ykLift(x, z) {
   if (!inHill(x, z, 2)) return 0;
   const b = buildingNear(x, z);
   return b && b.yk ? b.yk.base : hillH(x, z);

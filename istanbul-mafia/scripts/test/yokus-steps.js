@@ -107,12 +107,12 @@ module.exports = async (p, out) => {
     ms.set([]);
     // 6) yaya ve trafik: oyuncu tepe yakınında, 60 sn; bölgedeki yaya/araç zemin farkı ve takılan araç
     pl.pos.set(20, groundY(20, -105), -105); pl.vy = 0; g.vehicles.spawnT = 0;
-    const lm2 = lm; let pedBad = 0;
+    const lm2 = lm; let pedBad = 0; const badList = [];
     const seen = new Map(); let pedErr = 0, carErr = 0, peds = 0, cars = 0;
     const t0 = performance.now();
     for (let s = 0; s < 60; s++) {
       sim(1);
-      for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.inVehicle && inH(n.pos.x, n.pos.z) && !n.vault && !n.ragdoll && Math.hypot(n.pos.x - lm2.cx, n.pos.z - lm2.cz) > 12) { peds++; const e = Math.abs(n.pos.y - groundY(n.pos.x, n.pos.z)); if (e > 0.3) pedBad++; pedErr = Math.max(pedErr, e); }
+      for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.inVehicle && inH(n.pos.x, n.pos.z) && !n.vault && !n.ragdoll && Math.hypot(n.pos.x - lm2.cx, n.pos.z - lm2.cz) > 12) { peds++; const e = Math.abs(n.pos.y - groundY(n.pos.x, n.pos.z)); if (e > 0.3) { pedBad++; if (badList.length < 8) badList.push([n.type || n.role, n.state, n.sitting ? 'sit' : '', +n.pos.x.toFixed(1), +n.pos.y.toFixed(2), +n.pos.z.toFixed(1), +groundY(n.pos.x, n.pos.z).toFixed(2), n.inInterior ? 'in' : '']); } pedErr = Math.max(pedErr, e); }
       for (const c of g.vehicles.list) if (c.ai && c.kind === 'car' && inH(c.pos.x, c.pos.z) && !c.destroyed) {
         cars++; carErr = Math.max(carErr, Math.abs(c.pos.y - groundY(c.pos.x, c.pos.z)));
         const k = seen.get(c) || { x: c.pos.x, z: c.pos.z, still: 0 };
@@ -121,7 +121,7 @@ module.exports = async (p, out) => {
       }
     }
     let stuck = 0; for (const [c, k] of seen) if (k.still >= 25 && g.vehicles.list.includes(c) && !c.ai.empty) stuck++;
-    out.life = { pedSamples: peds, pedBad, pedErr: +pedErr.toFixed(2), carSamples: cars, carErr: +carErr.toFixed(2), aiCars: seen.size, stuck25s: stuck, simMsPerSec: Math.round((performance.now() - t0) / 60) };
+    out.life = { pedSamples: peds, pedBad, badList, stuckList: [...seen].filter(([c, k]) => k.still >= 25 && g.vehicles.list.includes(c)).map(([c]) => [c.type, +c.pos.x.toFixed(1), +c.pos.z.toFixed(1), c.ai && c.ai.state, c.ai && c.ai.empty]), pedErr: +pedErr.toFixed(2), carSamples: cars, carErr: +carErr.toFixed(2), aiCars: seen.size, stuck25s: stuck, simMsPerSec: Math.round((performance.now() - t0) / 60) };
     const nav = g.physics.nav.stats; out.nav = { built: nav.built, buildMs: Math.round(nav.buildMs) };
     return out;
   });
