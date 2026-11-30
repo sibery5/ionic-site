@@ -43,9 +43,12 @@ module.exports = async (p, out) => {
       hold('KeyW', false); hold('ShiftLeft', false); sim(0.3);
       return { at: [+pl.pos.x.toFixed(1), +pl.pos.y.toFixed(2), +pl.pos.z.toFixed(1)], maxErr: +maxErr.toFixed(3), airFrames: air };
     };
-    pl.pos.set(184, 0.15, -105); pl.vy = 0; sim(0.5);
-    out.footUp = walk(40, -105, 40);
-    out.footDown = walk(184, -105, 40);
+    // trafik ve yaya kapalı (çarpışma ölçümü bozmasın); 6. adımda yeniden açılır. Yürüyüş yol ekseninde (sokak eşyası yok)
+    g.vehicles.spawnT = 1e9; for (const c of g.vehicles.list.slice()) if (c.ai) g.vehicles.remove(c);
+    const ZR = -111.13;
+    pl.pos.set(184, 0, ZR); pl.vy = 0; sim(0.5);
+    out.footUp = walk(40, ZR, 40);
+    out.footDown = walk(184, ZR, 40);
     // 2) merdiven: Kamondo Yokuşu alttan üste, sonra aşağı
     const S = HILL.stairs[0];
     pl.pos.set(S.x, 0.1, S.z1 + 4); pl.vy = 0; sim(0.5);
@@ -59,8 +62,6 @@ module.exports = async (p, out) => {
       for (const [lx, lz] of [[W, L], [-W, L], [W, -L], [-W, -L]]) { V3.set(lx, 0, lz).applyMatrix4(v.mesh.matrixWorld); m = Math.max(m, Math.abs(V3.y - groundY(V3.x, V3.z))); }
       return m;
     };
-    // trafik kapalı (çarpışma sürüş ölçümünü bozmasın); 6. adımda yeniden açılır
-    g.vehicles.spawnT = 1e9; for (const c of g.vehicles.list.slice()) if (c.ai) g.vehicles.remove(c);
     const v = g.vehicles.add('sedan', 186, -108.5, -Math.PI / 2); g.enterVehicle(v, true); sim(0.5);
     const drive = (tx, sec, thr) => {
       let werr = 0, wAt = null, maxY = -1, minY = 99, vmax = 0, flat = null;

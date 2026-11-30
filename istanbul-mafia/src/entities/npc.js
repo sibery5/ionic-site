@@ -2,7 +2,7 @@
 // Savaş YZ'si: tepki gecikmesi, siper arama (bina köşeleri / araçlar), kuşatma, baskılama, mesafe/harekete göre isabet,
 // atış slotları (aynı anda oyuncuya isabetli ateş eden NPC sayısı sınırlı). Siviller: günlük rutinler, kaçma/sinme, laf atma.
 // Kalabalık LOD: uzak NPC'ler daha seyrek güncellenir, 60 m ötesinde animasyon atlanır.
-import { ykLift } from '../world/ground.js'; // [YK]
+import { ykLift, groundY } from '../world/ground.js'; // [YK]
 import * as THREE from 'three';
 import { outfit, equipKit } from '../game/body.js';
 import { Actor } from './actor.js';
@@ -1493,7 +1493,7 @@ export class NPCManager {
   add(kind, x, z, look, opts) {
     if (!look && kind === 'civilian') { const d = districtAt(x, z); look = pooledLook('civilian', null, d && d.id); } // [karakter] semte uygun giyim ([B1] havuzlu)
     const n = new NPC(this.game, kind, look, opts);
-    n.pos.set(x, opts && opts.y || 0, z);
+    n.pos.set(x, (opts && opts.y) || (opts && opts.inInterior ? 0 : groundY(x, z)), z); // [YK] yokuşta zeminde doğar
     n.heading = opts && opts.heading !== undefined ? opts.heading : Math.random() * Math.PI * 2;
     if (opts && opts.inInterior) n.inInterior = opts.inInterior;
     this.list.push(n);
