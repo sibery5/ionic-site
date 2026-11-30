@@ -39,14 +39,21 @@ module.exports = async (p, out) => {
       look = free(w / 4 - 1.2, 1.65, d / 2 - 4.2, w / 4 + 0.6, 1.75, d / 2);
       info.tip = a1; info.live = !!ctx.liveOut; info.w = w; info.d = d;
     } else if (kind === 'lm') {
-      const blk = g.map.landmarkBlocks.find((b) => b.landmark === a1) || g.map.landmarkBlocks[0];
-      const v = window.__ypView && window.__ypView(a1, +a2 || 0, blk);
-      if (v && v.enter) {
-        const door = g.city.doors.find((d) => d.building && (d.building.type === v.enter || d.building.landmark === a1));
-        g.interiors.enter(door); sim(0.5);
-      } else { pl.pos.set(blk.cx, 0, blk.cz); sim(1); }
-      look = v ? free(...v.cam) : free(blk.cx - 20, 6, blk.cz - 20, blk.cx, 2, blk.cz);
-      info.blok = [blk.cx, blk.cz];
+      // simge avlusu: a1 blok kimliği (rumelihisari, topkapi), a2 açı
+      const blk = g.map.landmarkBlocks.find((b) => b.landmark === a1);
+      const k = +a2 || 0, { x0, x1, z0, z1, cx, cz } = blk;
+      pl.pos.set(cx, 0, cz); sim(1.5);
+      if (a1 === 'rumelihisari') look = k === 0 ? free(x1 - 6, 2.2, cz + 3, cx - 4, 1.5, z0 + 12) : free(x0 + 20, 11.5, z0 + 4.3, cx + 6, 0, cz + 6);
+      else look = k === 0 ? free(x0 + 9, 2.0, cz + 6, x1 - 10, 1.5, cz - 4) : free(cx + 2, 2.0, z1 - 6, cx + 4, 2.5, z0 + 8);
+      info.blok = [Math.round(cx), Math.round(cz)];
+    } else if (kind === 'lmi') {
+      // simge iç mekânı: a1 kapı adının parçası, a2 açı (0: girişten içeri, 1: içeriden kapıya/yukarı)
+      const re = new RegExp(a1, 'i'), door = g.city.doors.find((d) => d.building && re.test(d.building.name || ''));
+      pl.pos.set(door.x, 0, door.z); sim(0.5);
+      const ctx = g.interiors.enter(door); sim(1);
+      const d = ctx.d || 10, w = ctx.w || 10, k = +a2 || 0;
+      look = k === 0 ? free(0.6, 1.7, d / 2 - 1.2, -0.3, k === 0 ? 2.4 : 1.6, -d / 2) : free(-w / 2 + 1.2, 1.6, -d / 2 + 1.5, w / 4, (ctx.h || 5) * 0.75, d / 4);
+      info.ad = door.building.name; info.w = w; info.d = d;
     } else if (kind === 'dag' || kind === 'gunbatimi') {
       const T = window.__terrain, M = T.MOUNTAIN, s = M.summit, k = +(a1 || 0);
       const views = [[-60, 40, 0], [-150, 25, 1], [40, -120, 2], [-90, 30, 3]];

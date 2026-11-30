@@ -95,6 +95,8 @@ export class Interiors {
     const g = this.game, t0 = performance.now(), r = g.renderer;
     this.warmScenes = [];
     this._warming = true;
+    // kurucular oyun durumunu okur (soyulmuş/yağmalanmış mı): yükleme ekranında geçici taze durum
+    const st0 = g.state; if (!g.state && g.freshState) g.state = g.freshState('', {});
     const want = ['apartment', 'kafe', 'police', 'clothes', 'gun', 'bank', 'cafe', 'bakkal', 'mosque'];
     for (const type of want) {
       const door = g.city.doors.find((d) => d.building && d.building.type === type && !d.building.persist && !d.building.live);
@@ -115,7 +117,7 @@ export class Interiors {
       } catch (e) { console.warn('iç mekân ısıtma', type, e); r.setRenderTarget(null); }
     }
     g.setActiveScene(g.scene);
-    this._warming = false;
+    this._warming = false; g.state = st0;
     this.warmMs = Math.round(performance.now() - t0);
   }
   // Oyuncu gövdesinin iç mekân ışığındaki gölgelendiricileri (oyun başında bir kez; gövde yeniden kurulursa yeniden)

@@ -3,7 +3,7 @@
 // Dokular dünya koordinatında örneklenir (pbrMaterial ölçeği): kutuların UV'si gerekmez, parçalar arasında dikiş olmaz.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { grassPBR, cobblePBR, ashlarPBR, pavementPBR } from '../../core/textures.js';
+import { grassPBR, cobblePBR, ashlarPBR, pavementPBR, plasterPBR } from '../../core/textures.js';
 import { pbrMaterial } from '../shaders.js';
 import { mats, add } from './common.js';
 
@@ -11,7 +11,7 @@ export const GRASS = () => mats.ycGrass || (mats.ycGrass = pbrMaterial(grassPBR(
 export const COBBLE = () => mats.ycCob || (mats.ycCob = pbrMaterial(cobblePBR(), { color: 0xc8bfae, scale: 0.55, rough: 0.95 }));
 export const SLAB = () => mats.ycSlab || (mats.ycSlab = pbrMaterial(pavementPBR(), { color: 0xd6cdb8, scale: 0.45, rough: 0.9 }));
 export const STONE = () => mats.ycStone || (mats.ycStone = pbrMaterial(ashlarPBR(), { color: 0xb3a892, scale: 0.5, rough: 1 }));
-export const EARTH = () => mats.ycEarth || (mats.ycEarth = pbrMaterial(cobblePBR(), { color: 0x7a6248, scale: 0.18, rough: 1 })); // sıkışmış toprak: iri ölçekli, koyu, taş deseni seçilmez
+export const EARTH = () => mats.ycEarth || (mats.ycEarth = pbrMaterial(plasterPBR(), { color: 0xa88762, scale: 0.35, rough: 1 })); // sıkışmış toprak yol (sıva dokusunun ince pürüzü, toprak tonu)
 
 // Zemin: çimen tabanı + yol dikdörtgenleri [x0, z0, x1, z1, malzeme] (yollar çimenin 2-4 cm üstünde, z-çatışması yok)
 export function courtGround(g, x0, z0, x1, z1, paths = []) {
