@@ -10,6 +10,7 @@ Kaynak: 3.0.0'ı oynayan sahibin sözleri (aşağıda her iş, onun cümlesiyle 
 | 2 | YP — yapılar: taşan balkonlar, simge iç mekânları, ev içi cam görünümü, dağlar | `docs/ekip/YP-yapi.md` | w25-yapi |
 | 2 | VL — villa korumaları, düşme hasarı, tekne/gemi yansıması | `docs/ekip/VL-villa-deniz.md` | w26-villa |
 | 3 | Ş4 — şehrin eksikleri: İstiklal/Taksim, Adalar, yokuşlar, Levent/Maslak, tabelalar, uçak çarpışması | `docs/ekip/S4-sehir.md` | w27-sehir |
+| 4 | YK — yokuşlu semt (Beyoğlu/Cihangir/Galata) | `docs/ekip/YK-yokus.md` | w29-yokus |
 | son | Tam batarya, son düzeltmeler, 3.1.0 exe | — | — |
 
 ## Kabul (hepsi)
