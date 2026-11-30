@@ -60,10 +60,11 @@ module.exports = async (p, out) => {
       let cx, cz, cy, tx, ty, tz;
       if (k === 0) { const a = M.road[Math.floor(M.road.length * 0.3)]; cx = a.x; cz = a.z; cy = th(cx, cz) + 3.5; tx = s.x; tz = s.z; ty = th(s.x, s.z); }
       else if (k === 1) { cx = M.x0 - 260; cz = (M.z0 + M.z1) / 2 + 60; cy = 45; tx = s.x; tz = s.z; ty = th(s.x, s.z) * 0.6; }
-      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + 14; tx = s.x + 600; tz = s.z - 80; ty = cy + 25; }
+      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + (+(a2 || 30)); tx = s.x + 600; tz = s.z - 80; ty = cy + 25 - (+(a2 || 30)) * 0.5; } // [SON] eski +14 m: kamera tepe ağacının tacının içindeydi; a2 = zirveden yükseklik
       if (kind === 'gunbatimi') g.env.time = 17.7;
       pl.pos.set(cx, th(cx, cz) + 0.2, cz); sim(1);
       look = free(cx, cy, cz, tx, ty, tz);
+      info = { cam: [cx, cy, cz].map(Math.round), hedef: [tx, ty, tz].map(Math.round), zirve: [s.x, th(s.x, s.z), s.z].map(Math.round), saat: g.env.time, gece: +g.env.nightFactor.toFixed(2) };
     }
     hideUI();
     g.city.updateCamera && g.city.updateCamera(g.camera);

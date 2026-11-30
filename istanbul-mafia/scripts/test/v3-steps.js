@@ -34,8 +34,11 @@ module.exports = async (p, out) => {
   // araçla kapıya: koruma selam verir, kapı 8 m'de açık, geçince kapanır
   await T('kapı ve selam', () => {
     const g = game, pl = g.player, v = g.villa;
-    const car = g.vehicles.add('sedan', 122, -730, Math.PI); g.enterVehicle(car, true); sim(0.3);
+    // [SON] başlangıç z=-730 T8'de Rumeli Hisarı arsasının (Saruca kulesi, z -750..-733) içine düştü; araç kuleye dayanıp kalıyordu.
+    // Kapıya bağlanan z=-760 caddesinin kuzey şeridinden (kapıya 16 m) başlar.
+    // Kapıya 30 m içinde başladığı için selam binişteki ilk karelerde gelir: sayaç binişten önce okunur.
     const greets0 = v.greets || 0;
+    const car = g.vehicles.add('sedan', 122, -757, Math.PI); g.enterVehicle(car, true); sim(0.3);
     let at8 = null, bark = null; hold('KeyW', true);
     for (let i = 0; i < 30 * 12 && car.pos.z > -790; i++) {
       sim(1 / 30);

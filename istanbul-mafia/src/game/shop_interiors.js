@@ -216,9 +216,10 @@ export function buildKafe(I, ctx) {
   I.light(ctx, 2.8, 2.4, 0, 0xffd8a0, 8, 9); I.light(ctx, -2, 2.4, -1.5, 0xffd8a0, 7, 9); I.light(ctx, -3, 2.4, 2.8, 0xffcf90, 5, 7);
   // oturanlar: karışık çiftler, arkadaşlar, tek başına kitap okuyan
   const kinds = ['mf', 'mm', 'ff', 'single', 'mf'];
-  sitters.forEach(([a, b], i) => { if (r.chance(0.8)) g.cityLife.seatGroup(ctx, [a, b], kinds[i % kinds.length]); });
-  if (r.chance(0.7)) g.cityLife.seatGroup(ctx, four.slice(0, 3), 'ff');
-  if (r.chance(0.5)) g.cityLife.seatGroup(ctx, [sofaSeats[0]], 'single');
+  // [SON] ilk giriş donması: oturanlar (≈20 ms) giriş karesinde değil, sonraki karelerde birer masa oturtulur (I.later)
+  sitters.forEach(([a, b], i) => { if (r.chance(0.8)) I.later(ctx, () => g.cityLife.seatGroup(ctx, [a, b], kinds[i % kinds.length])); });
+  if (r.chance(0.7)) I.later(ctx, () => g.cityLife.seatGroup(ctx, four.slice(0, 3), 'ff'));
+  if (r.chance(0.5)) I.later(ctx, () => g.cityLife.seatGroup(ctx, [sofaSeats[0]], 'single'));
   cashier(I, ctx, -2.2, -3.65, 0, ctx.rng.pick(['Barista Ece', 'Barista Can', 'Barista Deniz']), null);
   ctx.register = { x: 0.2, z: -2.2 };
   ctx.interact.push({ x: -1.6, z: -2.1, r: 1.6, label: 'Sipariş ver: çay, kahve, tatlı', action: () => g.cityLife.openGrocery('kafe') });

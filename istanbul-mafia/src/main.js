@@ -388,13 +388,18 @@ class Game {
     this.physics.city.add(cx - R, cz - R * 0.4, cx + R, cz + R * 0.4, 0, 46, 'galataB');
     this.physics.city.add(cx - R * 0.4, cz - R, cx + R * 0.4, cz + R, 0, 46, 'galataB');
     this.physics.city.add(cx - R * 0.72, cz - R * 0.72, cx + R * 0.72, cz + R * 0.72, 0, 46, 'galataB');
-    this.physics.city.add(cx - R * 0.55, cz - R * 0.55, cx + R * 0.55, cz + R * 0.55, 47.1, 66, 'galataT');
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2;
-      const x = cx + Math.cos(a) * (R + 0.4), z = cz + Math.sin(a) * (R + 0.4);
-      this.physics.city.add(x - 0.9, z - 0.9, x + 0.9, z + 0.9, 46, 47.1, 'galataRing');
+    // [SON] seyir balkonu görünenle aynı: tabla (yarıçap R+1,25, üstü 47,1), cam galeri duvarı (R−0,9) ve korkuluk (R+1,2, 1 m).
+    // Eskiden: üst gövde kutusu R·0,55 ve R+0,4'te 46-47,1 m'lik 28 kutu; oyuncu bu halkanın içinde, gövde kutusunun üstünde
+    // (46 m) yani görünen tablanın 1,1 m altında ve cam galerinin (R−0,9) içinde dolaşıyordu; görünen balkona çıkılamıyordu.
+    const P = this.physics.city, RW = R - 0.9, RR = R + 1.2, NS = 32;
+    P.addCircle(cx, cz, R + 1.25, 46, 47.1, 'galataDeck');
+    P.addCircle(cx, cz, RW, 47.1, 66, 'galataT').noClimb = true; // cam galeri: tırmanılmaz (tutunma kulenin dışına atıyordu)
+    for (let i = 0; i < NS; i++) {
+      const a0 = (i / NS) * Math.PI * 2, a1 = ((i + 1) / NS) * Math.PI * 2;
+      P.addSegment(cx + Math.cos(a0) * RR, cz + Math.sin(a0) * RR, cx + Math.cos(a1) * RR, cz + Math.sin(a1) * RR, 0.16, 47.1, 48.1, 'galataRing').noClimb = true;
     }
-    this.worldInteract.push({ x: cx, z: cz + R * 0.55 + 0.9, y: 47.1, r: 1.5, label: 'Asansörle aşağı in', action: () => this.leaveGalataTop() });
+    this.galata.deckR = (RW + RR) / 2;
+    this.worldInteract.push({ x: cx, z: cz + this.galata.deckR, y: 47.1, r: 1.5, label: 'Asansörle aşağı in', action: () => this.leaveGalataTop() });
   }
   goGalataTop() {
     if (!this.galata) return;
@@ -402,7 +407,7 @@ class Game {
     this.state.money -= 50;
     this.interiors.exit();
     const { cx, cz, R } = this.galata;
-    this.player.pos.set(cx, 47.2, cz + R * 0.55 + 1.0);
+    this.player.pos.set(cx + 0.9, 47.2, cz + (this.galata.deckR || R + 0.3)); // [SON] tablanın ortası (asansör düğmesinin yanı)
     this.player.camYaw = 0; this.player.heading = 0; this.player.vy = 0;
     this.ui.locationBanner('Galata Kulesi · Seyir Terası');
   }

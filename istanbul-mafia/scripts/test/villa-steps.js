@@ -124,7 +124,11 @@ module.exports = async (p, out) => {
     const hp0 = tgt.hp, n0 = g.combat.projectiles.length;
     pl.pos.set(h.pos.x + 3, 0, h.pos.z); sim(0.2);
     g.enterVehicle(h, true); hold('Space', true); sim(0.6); hold('Space', false);
-    sim(3, (i) => { g.input.mouse.left = true; if (i % 20 === 0) press('KeyQ'); });
+    // [SON] UÇ sonrası: roket R (Q/E dönüş); helikopter kamerası eğimi oyuncunun camPitch'inden (0,1 + 0,8·camPitch) alır ve
+    // nişan kameradan gider. Varsayılan camPitch 0,25 yerdeki helikopterde nişanı 3 m öne, yere indiriyordu: oyuncu gibi
+    // nişangâhı hedefe getir (kameradan hedefe eğim).
+    const aimAt = () => { const c = g.camera.position, dx = tgt.pos.x - c.x, dy = tgt.pos.y + 0.8 - c.y, dz = tgt.pos.z - c.z; pl.camPitch = (-Math.asin(dy / Math.hypot(dx, dy, dz)) - 0.1) / 0.8; };
+    sim(3, (i) => { aimAt(); g.input.mouse.left = true; if (i % 20 === 0) press('KeyR'); });
     g.input.mouse.left = false; sim(1.5);
     const o = { hp0, hp: Math.round(tgt.hp), destroyed: !!tgt.destroyed, rockets: g.combat.projectiles.length - n0, heliY: +h.pos.y.toFixed(1) };
     g.vehicles.ejectDriver(h); sim(0.3);
