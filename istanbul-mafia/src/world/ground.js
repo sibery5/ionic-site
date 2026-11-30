@@ -39,7 +39,9 @@ function dsoft(x, z) {
   const m = Math.min(a, b, c, e), k = H.k;
   return m - k * Math.log(Math.exp((m - a) / k) + Math.exp((m - b) / k) + Math.exp((m - c) / k) + Math.exp((m - e) / k));
 }
-export function inHill(x, z, pad = 0) { const H = HILL; return x > H.x0 - pad && x < H.x1 + pad && z > H.z0 - pad && z < H.z1 + pad; }
+// A/B: ?noyk ile yokuş kapalı (düz şehir) — ölçüm karşılaştırması için
+const OFF = typeof location !== 'undefined' && /[?&]noyk\b/.test(location.search || '');
+export function inHill(x, z, pad = 0) { const H = HILL; return !OFF && x > H.x0 - pad && x < H.x1 + pad && z > H.z0 - pad && z < H.z1 + pad; }
 // Doğal yamaç (teras/merdiven yok)
 export function hillNatural(x, z) { return inHill(x, z) ? prof(dsoft(x, z)) : 0; }
 // Yamaç + Galata terası (kaldırım ve basamak hariç): yol yüzeyi ve eşya tabanı

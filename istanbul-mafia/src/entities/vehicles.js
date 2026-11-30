@@ -2447,7 +2447,7 @@ export class Vehicle {
     // zemin türü (oyuncu): çim/toprakta tutunma düşer, çakıl sesi
     if (isPlayer) {
       this.surfT = (this.surfT || 0) - dt;
-      if (this.surfT <= 0) { this.surfT = 0.3; this.surface = g.combat && g.combat.surfaceAt && this.pos.y < 1 ? g.combat.surfaceAt(this.pos.x, this.pos.z) : 'concrete'; }
+      if (this.surfT <= 0) { this.surfT = 0.3; this.surface = g.combat && g.combat.surfaceAt && this.pos.y - (this.groundY || 0) < 1 ? /* [YK] */ g.combat.surfaceAt(this.pos.x, this.pos.z) : 'concrete'; }
     } else this.surface = 'concrete';
     const offRoad = this.surface === 'grass' || this.surface === 'dirt';
     // vites ve devir
@@ -2744,7 +2744,7 @@ export class VehicleManager {
     d.vehicle = null;
     d.model.root.visible = true;
     if (d.isPlayer && v.kind !== 'car') d.vy = 0;
-    if (this.game.physics && v.kind === 'car') this.game.physics.resolveCircle(d.pos, 0.35, 0);
+    if (this.game.physics && v.kind === 'car') this.game.physics.resolveCircle(d.pos, 0.35, this.game.physics.groundAt(d.pos.x, d.pos.z)); /* [YK] */
     if (v.kind === 'boat' && d.isPlayer && this.game.boats && this.game.boats.deckSpot) this.game.boats.deckSpot(v, d); // [hareket] tekneden kalkınca güvertede kal
     if (d.isPlayer) this.game.onPlayerExitVehicle && this.game.onPlayerExitVehicle(v);
   }

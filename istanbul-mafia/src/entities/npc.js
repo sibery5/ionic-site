@@ -601,7 +601,7 @@ export class NPC extends Actor {
     if (thru(F)) {
       // sokak boyunca kaçış tehdide doğru: doğrudan uzağa (gerekirse karşı kaldırıma)
       const ax = this.pos.x - from.x, az = this.pos.z - from.z, al = Math.hypot(ax, az) || 1;
-      probe.set(this.pos.x + ax / al * 20, 0, this.pos.z + az / al * 20); g.physics.resolveCircle(probe, 0.5, 0);
+      probe.set(this.pos.x + ax / al * 20, 0, this.pos.z + az / al * 20); g.physics.resolveCircle(probe, 0.5, g.physics.groundAt(probe.x, probe.z)); /* [YK] */
       F = { x: probe.x, z: probe.z, street: true };
     }
     this.flee = F;
@@ -706,7 +706,7 @@ export class NPC extends Actor {
     const side = this.side;
     const fx = t.pos.x + (-dz / l) * side * lat + (dx / l) * fwd, fz = t.pos.z + (dx / l) * side * lat + (dz / l) * fwd;
     probe.set(fx, 0, fz);
-    this.game.physics.resolveCircle(probe, 0.5, 0);
+    this.game.physics.resolveCircle(probe, 0.5, this.game.physics.groundAt(probe.x, probe.z)); // [YK] yokuşta zeminden
     if (Math.abs(probe.x - fx) + Math.abs(probe.z - fz) > 0.1) return null;
     if (!this.inInterior && !isLand(fx, fz)) return null;
     return { x: fx, z: fz };
@@ -1322,7 +1322,7 @@ export class NPC extends Actor {
       const ax = this.pos.x + (t.pos.x - this.pos.x) / d * step + (-(t.pos.z - this.pos.z) / d) * this.side * 2.5;
       const az = this.pos.z + (t.pos.z - this.pos.z) / d * step + ((t.pos.x - this.pos.x) / d) * this.side * 2.5;
       const c = g.npcs.coverBudget-- > 0 ? this.findCover(t, { ax, az, advance: true, R: 7, noRetreat: true }) : null;
-      probe.set(ax, 0, az); g.physics.resolveCircle(probe, 0.5, 0);
+      probe.set(ax, 0, az); g.physics.resolveCircle(probe, 0.5, g.physics.groundAt(ax, az)); /* [YK] */
       this.advPt = c || { x: probe.x, z: probe.z, low: false };
       this.tac = 'advance'; this.tacT = 9;
       if (Math.random() < 0.3) this.say(this.faction === 'police' ? ['İlerliyorum, örtün beni!', 'Yaklaşıyorum!'] : this.faction === 'military' ? ['İlerle!', 'Ateşle destek ver!'] : BARKS.gang, 0.5);

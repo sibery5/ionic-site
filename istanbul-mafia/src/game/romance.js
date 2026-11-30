@@ -426,7 +426,7 @@ export class Romance {
           const tx = p.pos.x - hz * 0.7, tz = p.pos.z + hx * 0.7;
           const k = 1 - Math.exp(-14 * dt);
           n.pos.x += (tx - n.pos.x) * k; n.pos.z += (tz - n.pos.z) * k;
-          g.physics.resolveCircle(n.pos, 0.3, 0);
+          g.physics.resolveCircle(n.pos, 0.3, g.physics.groundAt(n.pos.x, n.pos.z)); /* [YK] */
           n.heading = dampAngle(n.heading, p.heading, 10, dt);
           n.state = 'idle'; n.home = null; n.faceYaw = p.heading;
           p.couple = { kind: 'hand', side: 1 }; n.couple = { kind: 'hand', side: -1 }; // o sağda: oyuncunun sağ eli, onun sol eli
