@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { smallMosqueTop } from './landmarks.js';
 import { RNG } from '../core/util.js';
 import { signAtlas } from '../core/textures.js';
+import { namedSignEntries, namedSignKey } from './s4_signs.js'; // [Ş4] adlı tabelalar
 import { facadeMaterial, roofMaterial, SHARED } from './shaders.js';
 import { GeoBuilder, ChunkInstancer, ChunkMerger } from './instancer.js';
 
@@ -54,6 +55,7 @@ export function signEntries() {
   e.push(['hangar', 'HANGAR · UÇAK / HELİKOPTER SATIŞ', '#13294b', '#ffffff']);
   e.push(['military', 'T.C. ASKERİ BÖLGE', '#3a4a2a', '#ffffff']);
   e.push(['villa', 'SATILIK YALI', '#5a3d0d', '#ffe9b0']);
+  e.push(...namedSignEntries(e.length)); // [Ş4] bar/kafe adları
   return e;
 }
 
@@ -247,6 +249,7 @@ export function buildBuildings(city) {
     let key = null, sw = 4.2, sh = 0.8;
     if (special && SPECIAL_INFO[b.type] && SPECIAL_INFO[b.type].label) { key = 'sp:' + b.type; sw = Math.min(b.type === 'police' ? 7.5 : b.type === 'avm' ? 12 : 5.5, L - 1); sh = b.type === 'police' ? 1.1 : 1.1; }
     else if (b.sign >= 0 && b.type === 'apartment') key = 'shop:' + SHOP_SIGNS[b.sign % SHOP_SIGNS.length];
+    if (key && namedSignKey(b)) key = namedSignKey(b); // [Ş4] bar sokağı "KAFE" değil kendi adı
     const signOff = b.type === 'apartment' && L > 9 ? 3.2 : 0;
     let signA0 = 1e9, signA1 = -1e9, signLow = false;
     if (key && fcode < 2) { const sxw = dd.x + (nz > 0 ? signOff : -signOff), a = fcode === 0 ? sxw - b.x0 : b.x1 - sxw; signA0 = a - sw / 2 - 0.3; signA1 = a + sw / 2 + 0.3; }

@@ -23,7 +23,7 @@ const DISTRICT_LOOK = {
   eyup: { cols: [1, 11, 14, 0, 10], brick: 0.08 },
 };
 const GARAGE_NAMES = ['Usta Kemal Oto Tamir', 'Kardeşler Oto Sanayi', 'Hızır Usta Kaporta', 'Yıldırım Motor Revizyon'];
-const BAR_NAMES = ['Kuzgun Bar', 'Gece Kuşu Meyhanesi', 'Çarşı Birahanesi', 'Kartal Pub', 'Liman Bar'];
+import { BAR_NAMES } from './s4_signs.js'; // [Ş4] adlı tabelalar
 
 function findPark(map, x, z) {
   let best = null, bd = 1e9;
