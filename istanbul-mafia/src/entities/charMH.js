@@ -94,13 +94,16 @@ function lbs(src, n, wi, ww, M, dst) {
 const SHAPES = new Map();
 // [donma] Yeni gövde birleştirmesi ~90 ms (5★'da aynı karede onlarca asker: saniyelerce donma). Kare bütçesi: 45 ms içinde
 // ikinci bir yeni şekil kurulmaz; bekleyen model aynı gövde tipinin son kurulan şekliyle görünür, sonra kendi şekline geçer.
-const BUILD = { t: -1e9 }, BYVAR = new Map();
+const BUILD = { t: -1e9, s: -1e9 }, BYVAR = new Map(); // t: tam kurulum / giriş karesi, s: [SON2] parçalı kurulum adımı
 const shapeKey = (spec) => [spec.variant, spec.skin, spec.outfit, spec.shoes, spec.hair, spec.brow, spec.accKey, spec.cut || 0, spec.shoeDel || ''].join('|');
 let DEFER = true;
 export function setMHDefer(on) { DEFER = on; }
 // [YP] iç mekân girişi: bu karede yeni gövde birleştirilmesin (dükkâncı önce aynı gövde tipinin hazır şekliyle, sonraki karelerde kendi şekliyle)
 export function mhDeferFrame() { BUILD.t = performance.now(); }
-export function mhShouldDefer(spec) { return DEFER && !SHAPES.has(shapeKey(spec)) && BYVAR.has(spec.variant) && performance.now() - BUILD.t < 45; }
+export function mhShouldDefer(spec) { return DEFER && !SHAPES.has(shapeKey(spec)) && BYVAR.has(spec.variant) && performance.now() - Math.max(BUILD.t, BUILD.s) < 45; }
+// [SON2] parçalı kurulum adımı atılabilir mi: son tam kurulumdan 45 ms, son adımdan 12 ms geçti (karede en çok bir adım)
+export function mhStepAllowed() { const n = performance.now(); return n - BUILD.t >= 45 && n - BUILD.s >= 12; }
+export function mhShapeReady(spec) { return SHAPES.has(shapeKey(spec)); }
 // spec: { variant, skin, outfit, shoes, hair, brow, accKey }, acc: kodla üretilen aksesuar geometrisi (şapka, gözlük, yelek) ya da null
 // accMap: { head: {c:[x,y,z], r:[rx,ry,rz]}, torso: {rx, rf, rb} } — aksesuarın oturduğu kodla üretilmiş baş/gövde ölçüleri
 // [S2] kol kemiği -> eklem çifti (eşleme ekseni)
@@ -124,6 +127,32 @@ function shape(spec, acc, accMap) {
   let S = SHAPES.get(key);
   if (S) return S;
   if (spec.defer) return SHAPES.get(BYVAR.get(spec.variant));
+  // [SON2] yarım kalmış parçalı kurulum varsa onu bitir (aynı girdiler), yoksa tek seferde kur
+  const J = JOBS.get(key), it = J ? J.it : shapeGen(spec, acc, accMap);
+  JOBS.delete(key);
+  let r; do r = it.next(); while (!r.done);
+  BUILD.t = performance.now();
+  return r.value;
+}
+// [SON2] Ertelenen gövdenin kendi şekline geçişi tek karede 20-61 ms sürüyordu (kafe ilk girişi: oturan müşteriler
+// birer birer kendi gövdesine geçerken 62 ms'lik güncelleme karesi). Kurulum parçalara bölünür (gövde, her giysi/saç parçası,
+// aksesuar); mhShapeStep her çağrıda en çok ~budget ms ilerletir, bitince şekil önbellekte olur ve geçiş ucuzdur.
+const JOBS = new Map();
+export function mhShapeStep(spec, mkAcc, budget = 8) {
+  const key = shapeKey(spec);
+  if (SHAPES.has(key)) return true;
+  const t0 = performance.now();
+  let J = JOBS.get(key);
+  // ilk adım yalnız aksesuar girdisi (kodla üretilen ölçü gövdesi, kendi başına ~10-30 ms): şekil adımları sonraki karelerde
+  if (!J) { const a = mkAcc ? mkAcc() : null; JOBS.set(key, { it: shapeGen(spec, a ? a.acc : null, a ? a.accMap : null) }); BUILD.s = performance.now(); return false; }
+  let done = false;
+  while (performance.now() - t0 < budget) if (J.it.next().done) { JOBS.delete(key); done = true; break; }
+  BUILD.s = performance.now(); // bu karede başka adım/yeni gövde kurulmasın
+  return done;
+}
+function* shapeGen(spec, acc, accMap) {
+  const key = shapeKey(spec);
+  let S;
   const V = variant(spec.variant), body = part('@body');
   const names = [spec.outfit, spec.shoes, spec.hair, 'Low-Poly', spec.brow, 'eyelashes02'].filter((n) => n && HEAD.parts[n]);
   const parts = names.map(part);
@@ -135,6 +164,7 @@ function shape(spec, acc, accMap) {
   // [S2] şort/mini: kıyafetin alt (yuva 2) kısmı spec.cut yüksekliğinin altında kesilir; altında kalan bacak derisi gizlenmez
   const cut = spec.cut || 0, BP = new Float32Array(HEAD.nv * 3);
   lbs(V.P, HEAD.nv, body.wi, body.ww, V.M, BP);
+  yield;
   const del = new Uint8Array(HEAD.nv);
   if (spec.shoeDel && HEAD.parts[spec.shoeDel]) { const p = part(spec.shoeDel); if (p.del) for (let i = 0; i < del.length; i++) del[i] |= p.del[i]; } // [S2] taşınan ayakkabının içinde çıplak ayak gizlenir
   for (let k = 0; k < parts.length; k++) {
@@ -178,8 +208,10 @@ function shape(spec, acc, accMap) {
     }
     o += m;
   };
+  yield;
   // gövde
   emit(body, BP, HEAD.nv, HEAD.skins[spec.skin].rect, 0.62, null, true);
+  yield;
   // parçalar: gövdeye oturt (üç başvuru köşesi + kayma), sonra deri
   for (let k = 0; k < parts.length; k++) {
     const p = parts[k], m = p.h.n, F = new Float32Array(m * 3), Q = new Float32Array(m * 3), P = V.P;
@@ -190,7 +222,9 @@ function shape(spec, acc, accMap) {
       F[i * 3 + 2] = wa * P[a + 2] + wb * P[b + 2] + wc * P[c + 2] + p.off[i * 3 + 2];
     }
     lbs(F, m, p.wi, p.ww, V.M, Q);
+    yield;
     emit(p, Q, m, p.h.rect, p.h.rough, p.rv_slot, false, names[k] === spec.outfit ? cut : 0);
+    yield;
   }
   // ayak tabanı yere otursun (ayakkabı tabanı kalınlığı parçaya göre değişir)
   let minY = 1e9; for (let i = 0; i < n; i++) if (pos[i * 3 + 1] < minY) minY = pos[i * 3 + 1];
@@ -199,6 +233,7 @@ function shape(spec, acc, accMap) {
     let k = 0; for (let j = 0; j < 4; j++) if (AN.includes(si[i * 4 + j])) k += sw[i * 4 + j];
     if (k) pos[i * 3 + 1] -= minY * (k / 255);
   }
+  yield;
   // aksesuarlar: kodla üretilmiş baş/gövde ölçüsünden gerçek gövdeye taşı
   if (acc) {
     initArm();
@@ -256,7 +291,7 @@ function shape(spec, acc, accMap) {
     attrs: { position: BA(pos, 3), normal: BA(nrm, 3), uv: BA(uv, 2), matp: BA(matp, 3), skinIndex: BA(si, 4), skinWeight: BA(sw, 4, true) },
     index: idx.map((a) => BA(N > 65535 ? new Uint32Array(a) : new Uint16Array(a), 1)),
   };
-  SHAPES.set(key, S); BYVAR.set(spec.variant, key); BUILD.t = performance.now();
+  SHAPES.set(key, S); BYVAR.set(spec.variant, key);
   return S;
 }
 

@@ -10,7 +10,7 @@ module.exports = async (p, out) => {
     g.settings.weatherMode = 'clear'; g.settings.timeFlow = false; g.applySettings(true);
     g.env.time = which === 'gunbatimi' ? 18.6 : 11;
     pl.god = true; g.vehicles.spawnT = 1e9;
-    const [kind, a1, a2] = which.split(':');
+    const [kind, a1, a2, a3] = which.split(':'); // [SON2] dag:2:<yükseklik>:<yön°> (0 doğu, -40 kuzeydoğu, +40 güneydoğu)
     let look = null, info = {};
     const hideUI = () => { g.ui.closeAll(); const cv = g.renderer.domElement; for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.visibility = 'hidden'; };
     const free = (cx, cy, cz, tx, ty, tz) => () => { g.camera.position.set(cx, cy, cz); g.camera.lookAt(tx, ty, tz); g.camera.updateMatrixWorld(); };
@@ -60,7 +60,7 @@ module.exports = async (p, out) => {
       let cx, cz, cy, tx, ty, tz;
       if (k === 0) { const a = M.road[Math.floor(M.road.length * 0.3)]; cx = a.x; cz = a.z; cy = th(cx, cz) + 3.5; tx = s.x; tz = s.z; ty = th(s.x, s.z); }
       else if (k === 1) { cx = M.x0 - 260; cz = (M.z0 + M.z1) / 2 + 60; cy = 45; tx = s.x; tz = s.z; ty = th(s.x, s.z) * 0.6; }
-      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + (+(a2 || 30)); tx = s.x + 600; tz = s.z - 80; ty = cy + 25 - (+(a2 || 30)) * 0.5; } // [SON] eski +14 m: kamera tepe ağacının tacının içindeydi; a2 = zirveden yükseklik
+      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + (+(a2 || 30)); const yw = (+(a3 || 0)) * Math.PI / 180; tx = s.x + 600 * Math.cos(yw) - 80 * Math.sin(yw); tz = s.z - 80 * Math.cos(yw) + 600 * Math.sin(yw); ty = cy + 25 - (+(a2 || 30)) * 0.5; } // [SON] eski +14 m: kamera tepe ağacının tacının içindeydi; a2 = zirveden yükseklik
       if (kind === 'gunbatimi') g.env.time = 17.7;
       pl.pos.set(cx, th(cx, cz) + 0.2, cz); sim(1);
       look = free(cx, cy, cz, tx, ty, tz);

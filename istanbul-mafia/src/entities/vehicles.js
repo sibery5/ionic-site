@@ -1348,6 +1348,16 @@ function buildCarTemplate(type, def) {
     T.plates.push([0, yP, (st === 'truck' ? -L / 2 : S.rearZ(yP)) - 0.012, true]);
     T.plateSlot = liv === 'taxi' ? [104, 119] : (liv === 'police' || st === 'swat') ? [120, 127] : [0, 103];
   }
+  // [SON2] ön cam dibi kaporta ızgarası (plenum): ön cam düzlemi, kaputla cam arasındaki gövde kapağını (köşesi yuvarlanmış
+  // profil, kaba sütun üçgenleri) eğik keserek cam altında testere dişi gibi koyu/kırmızı bir kenar çiziyordu (kapı açıkken
+  // A direği dibinde göze batıyordu; kapalıyken de vardı). Gerçek araçtaki gibi koyu plastik ızgara bu birleşimi örter.
+  if (CAR_LIKE.has(st) && S.windshield && !S.open) {
+    const c = S.cab, b = S.belt, ws0 = c.ws[0], k = (c.rf[1] - b) / Math.max(0.05, ws0 - c.rf[0]);
+    const z0 = ws0 - 0.07, z1 = ws0 + 0.13;
+    const yT = S.yTopS || ((z) => topYAt(S.top, z));
+    const yAt = (z) => { let y = -1; for (let d = -0.08; d <= 0.081; d += 0.02) y = Math.max(y, yT(z + d)); return Math.max(y, z < ws0 ? b + (ws0 - z) * k : -1); };
+    B.d(hoodPanel({ ...S, yTopS: yAt }, z0, z1, 0.012), 0x141414);
+  }
   // kopabilir kaput paneli (+ kopunca görünen motor bölmesi)
   if (CAR_LIKE.has(st)) {
     const z0 = S.cab.ws[0] + 0.12, z1 = S.frontZ(S.hood - 0.02) - (st === 'sport' || st === 'coupe' || st === 'cabrio' ? 0.4 : 0.28);

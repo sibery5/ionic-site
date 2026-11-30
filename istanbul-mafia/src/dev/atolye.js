@@ -129,6 +129,8 @@ const carCams = (g, T) => {
     ic: { pos: [-d[0] - 0.05, hy + 0.08 + cy, d[2] - 0.15], look: [d[0], w[1] - 0.05, w[2] + 0.1], fov: 62 },
     on: { pos: [d[0] * 0.5, w[1] + 0.32, w[2] + 0.85], look: [d[0], d[1] + 0.3, d[2]], fov: 50 },
     kp: { pos: [d[0] + 1.9, hy + 0.15, d[2] + 0.9], look: [0, d[1] + 0.15, d[2] - 0.1], fov: 46 },
+    // [SON2] ön cam alt köşesi / A direği dibi yakın planı (kapı açıkken dişli koyu kenar avı)
+    kc: { pos: [d[0] + 1.15, hy + 0.05, d[2] + 1.75], look: [d[0] + 0.55, d[1] + 0.45, d[2] + 0.75], fov: 38 },
   };
 };
 const surucu = (type, steer) => () => {
@@ -149,6 +151,7 @@ const surucu = (type, steer) => () => {
 for (const t of ['sedan', 'suv', 'bus', 'motor', 'gt', 'hatch']) { CAT['surucu:' + t] = surucu(t, 0); CAT['surucu:' + t + '-sol'] = surucu(t, 0.6); CAT['surucu:' + t + '-sag'] = surucu(t, -0.6); }
 const kapi = (type) => () => { const g = doorOpen(type)(); carCams(g, getTemplate(type)); return g; };
 for (const t of ['sedan', 'hatch', 'suv', 'gt', 'police', 'taxi']) if (CARS[t]) CAT['kapi:' + t] = kapi(t);
+CAT['kapi0:sedan'] = () => { const g = buildCarModel('sedan', '#b02020'); carCams(g, getTemplate('sedan')); return g; }; // [SON2] kapı kesilmemiş karşılaştırma
 for (const t of Object.keys(AIR_TYPES)) CAT['hava:' + t] = () => buildAircraftModel(t);
 for (const t of Object.keys(BOAT_TYPES)) CAT['tekne:' + t] = () => buildBoatModel(t);
 for (const w of WEAPON_ORDER) if (w !== 'fists') CAT['silah:' + w] = () => buildWeaponModel(w);
