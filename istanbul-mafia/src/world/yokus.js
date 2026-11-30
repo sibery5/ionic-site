@@ -59,7 +59,7 @@ export function drapeGeometry(geo, maxLen = 3) {
 // Yamaç zemini: düzgün ızgara (Galata terası ayrı düz parça). PlaneGeometry ile aynı öznitelikler (konum, normal, uv; indeksli).
 export function hillGroundParts(quality) {
   const H = HILL, T = H.terrace, st = quality === 'low' ? 3 : 2;
-  const line = (a, b, extra) => { const L = []; for (let v = a; v < b; v += st) L.push(v); L.push(b); for (const e of extra) if (e > a && e < b) L.push(e); return [...new Set(L.map((v) => Math.round(v * 1000) / 1000))].sort((p, q) => p - q); };
+  const line = (a, b, extra) => { const L = []; for (let v = a; v < b; v += st) L.push(v); L.push(b); for (const e of extra) if (e > a && e < b) L.push(e); L.sort((p, q) => p - q); return L.filter((v, i) => i === 0 || v - L[i - 1] > 0.05); }; // yuvarlama yok: teras kenarı köşesi kenarın tam üstünde kalmalı (içeri kayarsa eğik şerit oluşur)
   const xs = line(H.x0, H.x1, T ? [T.x0, T.x1] : []), zs = line(H.z0, H.z1, T ? [T.z0, T.z1] : []);
   const nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
