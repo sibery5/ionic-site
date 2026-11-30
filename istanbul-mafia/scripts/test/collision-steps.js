@@ -75,7 +75,7 @@ module.exports = async (p, out) => {
         let h = null;
         for (const off of [1.6, -1.6, 0, 3.2, -3.2]) {
           const ox = d.x + nx * 3 + (nz ? off : 0), oz = d.z + nz * 3 + (nx ? off : 0);
-          h = ph.raycast(ox, 1.0, oz, -nx, 0, -nz, 3.6, (bb) => bb.tag !== 'curb');
+          h = ph.raycast(ox, 1.0 + (ph.groundAt ? Math.max(0, ph.groundAt(ox, oz)) : 0), oz, -nx, 0, -nz, 3.6, (bb) => bb.tag !== 'curb'); // [YK] yokuşta yerden 1 m
           if (h && h.t > 1.5) break;
         }
         if (h && h.t > 1.5 && tagged.has(b)) ok++; else { bad++; if (fails.length < 60) fails.push(['building', +d.x.toFixed(1), +d.z.toFixed(1), h ? +h.t.toFixed(2) : -1]); }
