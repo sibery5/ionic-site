@@ -107,7 +107,9 @@ function buildBike(def) {
   T.seats = [{ x: 0, y: 1.0, z: -0.25 }];
   T.pool = { w: 1.6, d: 5, z: 3 };
   T.riderPose = { seat: [0, 1.0, -0.25], grips: [[0.27, 1.02, 0.31], [-0.27, 1.02, 0.31]], pedals: [[0.12, 0.3, -0.06], [-0.12, 0.3, -0.06]], crank: 0, lean: 0, steer: 0, crouch: 0.3 };
-  T.dummyGeo = new THREE.BufferGeometry(); // sürücü: gerçek karakter modeli (T.animate), kaba gövde yok
+  // sürücü: gerçek karakter modeli (T.animate), kaba gövde yok. [SON] boş ama geçerli geometri (0 köşe): konum özniteliği
+  // olmayan geometri atölyede (üçgen sayımı) hata veriyordu; çizici 0 köşeli ağı zaten atlar.
+  T.dummyGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3));
   finishTemplate(T, B);
   // direksiyon grubu (çatal + gidon + sepet) ve krank grubu
   const SG = new Parts();
