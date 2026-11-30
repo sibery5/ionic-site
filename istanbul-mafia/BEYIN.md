@@ -226,3 +226,8 @@ Standart böyle yükselir. Hedef: iş başına araç çağrısı ve yeniden iş 
 - **Ortak geçici klasörde aynı adlı betik başka ekibin işini koşturur:** `run.sh` başka oturumca üzerine yazıldı, iki test başka worktree'de koştu. Betiğe ekip adını koy (`uc-run-w24.sh`) ve ilk satırda `cd` hedefini doğrula.
 - **Hizalama "dt/açı" ile yazılınca küçük açılarda anında oturur:** uçağın hız vektörü her karede buruna kilitlendi, süzülüş/sarkma hiç olmadı (irtifa farkı tam 0). Üstel yumuşatma (`1 - exp(-k·dt)`) kullan; "tam 0" ölçüm şüphelidir.
 - **Test oto-pilotu açıya göre sürülmeli:** dikey hıza göre aç-kapa tuş, hizalama gecikmesiyle salınıp uçağı yere çaktı; burun açısına orantılı fare girdisi kararlı. İnişi deneyen testte önce yaklaşma hattında engel olup olmadığına bak (kuzeyden 27 m'de bina vardı).
+
+### 3.1 VL dersleri (villa, düşme, tekne)
+- **"Yansıma" sanılan şey ters sarımdı:** `shipHull` bordaları içe bakıyordu; dış yüz atılınca kamera karşı bordanın iç yüzünü ve teknenin içindeki suyu görüyordu (tüm kalitelerde). Teşhis tek karede dört değişkenle: normal / su gizli / `DoubleSide` / ikisi. Su gizliyken iç (kırmızı karina) görünüyorsa sarım terstir. Kodla üretilen kapalı gövdede yüz yönünü bir kez çift yüzle karşılaştır.
+- **"Bazen yoklar" = başka sistemin toplu silmesi:** `respawnAt` görev dışı tüm NPC'leri siliyordu; korumalar kendi listesinde canlı kaldığı için hiç yenilenmedi. Kalıcı NPC tutan her sistem "listede mi?" diye kendini onarmalı.
+- **Düşme hasarı yükseklikle tanımlanır, hızla değil:** kabul ölçütü metre ise hesap da metre olsun (tepe − iniş, ışınlanmaya karşı v²/2g ile sınırlı).
