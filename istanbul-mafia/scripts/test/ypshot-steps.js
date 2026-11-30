@@ -64,6 +64,7 @@ module.exports = async (p, out) => {
       if (kind === 'gunbatimi') g.env.time = 17.7;
       pl.pos.set(cx, th(cx, cz) + 0.2, cz); sim(1);
       look = free(cx, cy, cz, tx, ty, tz);
+    }
     hideUI();
     g.city.updateCamera && g.city.updateCamera(g.camera);
     window.__look = look; look();

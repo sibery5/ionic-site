@@ -82,7 +82,7 @@ export class Interiors {
     if (!b.live && !lm) {
       bindLiveOutside(ctx, door);
       scene.background = null; // renkli arka plan çizimde ekranı temizler (three: forceClear) — arkadaki şehri silmesin
-      const u = ctx.update; ctx.update = (dt, t) => { liveOutsideTick(g, ctx, dt); if (u) u(dt, t); }; // pencereden görünen trafik/tekne canlı
+      const u = ctx.update; let skip = 2; ctx.update = (dt, t) => { if (skip > 0) skip--; else liveOutsideTick(g, ctx, dt); if (u) u(dt, t); }; // pencereden görünen trafik/tekne canlı (giriş karelerinde atlanır: kurulum işi o karede)
     }
     if (b.persist) b._ctx = ctx;
     return ctx;
