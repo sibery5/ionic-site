@@ -12,13 +12,13 @@ import { buildApartment, safehouseSeats } from './home_interior.js'; // [şehir]
 import { windowMaterial, bindLiveOutside, installLiveOutside, liveOutsideTick, liveWindowMats } from './outside_view.js'; // [V2] [YP]
 import { Kit } from './interior_kit.js'; // [şehir]
 import { mhDeferFrame } from '../entities/charMH.js'; // [YP]
-import { castleTower, mosque as mosqueInterior, bazaar as bazaarInterior, galata as galataInterior } from './landmark_interiors.js'; // [YP]
+import { castleTower, mosque as mosqueInterior, bazaar as bazaarInterior, galata as galataInterior, kizKulesi as kizKulesiInterior } from './landmark_interiors.js'; // [YP] [SON] Kız Kulesi
 
 const NAMES = {
   apartment: 'Apartman Dairesi', safehouse: 'Güvenli Ev', konak: 'Reis Konağı', gun: 'Silahçı', clothes: 'Butik', food: 'Bakkal', trade: 'Karaborsa',
   dealer: 'Oto Galeri', bank: 'Banka', hospital: 'Hastane', police: 'Emniyet Müdürlüğü', estate: 'Emlakçı', cafe: 'Çay Ocağı', club: 'Gece Kulübü',
   warehouse: 'Liman Deposu', rival: 'Köşk', garage: 'Oto Tamirci', mosque: 'Cami', mosque_small: 'Mahalle Camii', bazaar: 'Kapalıçarşı', tower: 'Galata Kulesi',
-  palace: 'Dolmabahçe Sarayı', station: 'Haydarpaşa Garı', castle_tower: 'Hisar Kulesi', // [YP]
+  palace: 'Dolmabahçe Sarayı', station: 'Haydarpaşa Garı', castle_tower: 'Hisar Kulesi', maiden_tower: 'Kız Kulesi', // [YP] [SON]
   armory: 'Cephanelik', // [hikâye] askeri kışla
   bakkal: 'Bakkal', market: 'Market', kafe: 'Kafe', avm: 'AVM', // [şehir]
 };
@@ -77,7 +77,12 @@ export class Interiors {
     if (!b.live && !lm) { ctx.liveOut = true; installLiveOutside(g); }
     if (!this._warming) mhDeferFrame(); // [YP] giriş karesinde yeni insan gövdesi birleştirilmez (dükkâncı ~20-35 ms)
     const builder = b.build || BUILDERS[type] || BUILDERS.apartment; // [villa] binanın kendi iç mekân kurucusu
-    ctx.spawn = builder.call(this, ctx) || { x: 0, z: ctx.d / 2 - 1.6 };
+    this._preparing = !this._warming; // [SON] kurucu boyunca her yeni kişi ertelemeli gövdeyle (npc())
+    try { ctx.spawn = builder.call(this, ctx) || { x: 0, z: ctx.d / 2 - 1.6 }; } finally { this._preparing = false; }
+    if (ctx._later && ctx._later.length) { // [SON] ertelenen kurulum: karede bir iş (giriş karesinden sonra)
+      const L = ctx._later, u0 = ctx.update;
+      ctx.update = (dt, t) => { if (L.length) { const f = L.shift(); this._preparing = true; try { f(); } finally { this._preparing = false; } } if (u0) u0(dt, t); };
+    }
     if (!b.live) normalizeLights(ctx.scene); // [YP] tek ışık düzeni: gölgelendiriciler iç mekânlar arasında ortak (ilk giriş donması)
     if (!b.live && !lm) {
       bindLiveOutside(ctx, door);
@@ -247,10 +252,16 @@ export class Interiors {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: carpetTexture(seed), roughness: 1 }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); ctx.scene.add(m);
   }
+  // [SON] kurulumun pahalı ama ilk karede gerekmeyen kısmı (oturan müşteriler): girişten sonraki karelere. Isıtmada hemen
+  // (gövdeler sahnede derlensin).
+  later(ctx, fn) { if (this._warming) fn(); else (ctx._later || (ctx._later = [])).push(fn); }
   npc(ctx, kind, x, z, heading, opts = {}) {
     const g = this.game;
     const look = opts.look || randomLook(ctx.rng, kind === 'guard' ? 'gang' : kind === 'cop' ? 'police' : kind === 'boss' ? 'boss' : 'civilian');
     const k = kind === 'guard' ? 'gang' : kind === 'cop' ? 'police' : kind === 'boss' ? 'boss' : kind === 'shopkeeper' ? 'shopkeeper' : 'resident';
+    // [SON] ilk giriş: mhDeferFrame'in 45 ms penceresi kafe kurucusunda (oturanlar + dükkâncı) doluyordu; sonraki kişiler tam
+    // gövde birleştiriyordu (12-27 ms). Kurucu içinde her kişiden önce pencere yenilenir: hepsi önce hazır şekille, sonra karelere yayılır.
+    if (this._preparing) mhDeferFrame();
     const n = g.npcs.add(k, x, z, look, { state: 'guard', home: new THREE.Vector3(x, 0, z), heading, static: true, inInterior: ctx, ...opts });
     n.faceYaw = heading;
     n.inInterior = ctx;
@@ -760,6 +771,7 @@ const BUILDERS = {
   castle_tower(ctx) { return castleTower(this, ctx); }, // [YP] Rumeli Hisarı kuleleri
 
   tower(ctx) { galataInterior(this, ctx); }, // [YP] landmark_interiors.js
+  maiden_tower(ctx) { return kizKulesiInterior(this, ctx); }, // [SON] Kız Kulesi giriş salonu
 
 
   // [hikâye] askeri kışla cephaneliği: silah rafları, sandıklar, nöbetçi askerler
