@@ -116,9 +116,21 @@ export function buildVillas(city) {
     for (const z of [gz - 2.7, gz + 2.7]) { P.gatepost.addTRS(sx + t / 2, 0.15, z, 0); cols.add(sx + t / 2 - 0.36, z - 0.36, sx + t / 2 + 0.36, z + 0.36, 0, 2.75, 'gatepost'); }
     city.addSign('villa', sx + (seaLeft ? -0.05 : t + 0.05), 1.3, gz - 4.2, seaLeft ? -Math.PI / 2 : Math.PI / 2, 2.2, 0.55);
     // havuz, ağaçlar, çit
+    // [SON] havuz ev ile kara duvarı arasındaki şeride sığdırılır: dar parselde (Avrupa yakası x≈143 caddesi) havuz kara
+    // duvarını aşıp kaldırıma ve 1,8 m caddeye taşıyordu (0,4 m'lik çarpışma kutusu: kenardaki araç/park yeri takılır).
+    const bl = city.map && city.map.buildings[v.buildingId];
+    if (bl) {
+      const lo = seaLeft ? bl.x1 : p.x0 + t, hi = seaLeft ? p.x1 - t : bl.x0, room = hi - lo;
+      const w = Math.max(2.5, Math.min(v.pool.w, room - 2));
+      v.pool.w = w; v.pool.x = Math.min(Math.max(v.pool.x, lo + 1 + w / 2), hi - 1 - w / 2);
+      v.poolNarrow = room < w + 7; // ağaçlar yanlara sığmaz: havuzun iki ucuna
+    }
     P.pool.addTRS(v.pool.x, 0.15, v.pool.z, 0, v.pool.w, 1, v.pool.d);
     cols.add(v.pool.x - v.pool.w / 2, v.pool.z - v.pool.d / 2, v.pool.x + v.pool.w / 2, v.pool.z + v.pool.d / 2, 0, 0.4, 'pool');
-    for (let i = 0; i < 4; i++) city.addTree(i % 2 ? 'palm' : 'cypress', v.pool.x + (i < 2 ? -1 : 1) * (v.pool.w / 2 + 2.5), v.pool.z + (i % 2 ? -1 : 1) * (v.pool.d / 2 - 1), 0.9 + i * 0.05);
+    for (let i = 0; i < 4; i++) {
+      if (v.poolNarrow) city.addTree(i % 2 ? 'palm' : 'cypress', v.pool.x + (i < 2 ? -1 : 1) * Math.min(1.2, v.pool.w / 2), v.pool.z + (i % 2 ? -1 : 1) * (v.pool.d / 2 + 1.6), 0.9 + i * 0.05);
+      else city.addTree(i % 2 ? 'palm' : 'cypress', v.pool.x + (i < 2 ? -1 : 1) * (v.pool.w / 2 + 2.5), v.pool.z + (i % 2 ? -1 : 1) * (v.pool.d / 2 - 1), 0.9 + i * 0.05);
+    }
     for (const z of [p.z0 + 3, p.z1 - 3]) city.addTree('pine', (p.x0 + p.x1) / 2, z, 0.9);
     city.addBed(v.x + (seaLeft ? -15 : 15) * 0, v.z + (v.z > (p.z0 + p.z1) / 2 ? -11 : 11), 6, 1.6, 0);
   }
