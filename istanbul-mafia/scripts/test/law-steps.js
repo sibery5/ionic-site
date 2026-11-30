@@ -472,7 +472,7 @@ module.exports = async (p, out) => {
       { const q = R.at(30, 9); L.place(q.x, q.z); }
       sim(0.5);
       // yanında, hareket halindeyken F: binilmez
-      const side = () => { const f = v.fwd; pl.pos.set(v.pos.x + f.z * (v.def.wid / 2 + 1.0), 0, v.pos.z - f.x * (v.def.wid / 2 + 1.0)); };
+      const side = () => { const f = v.fwd, x = v.pos.x + f.z * (v.def.wid / 2 + 1.0), z = v.pos.z - f.x * (v.def.wid / 2 + 1.0); pl.pos.set(x, g.physics.groundAt(x, z), z); }; // [YK] yokuşta ışınlama zemine (aynı karede F)
       side(); const sp0 = v.speed;
       press('KeyF'); sim(0.1);
       const inMoving = pl.vehicle === v;
