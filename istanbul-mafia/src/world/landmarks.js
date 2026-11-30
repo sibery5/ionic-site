@@ -311,7 +311,7 @@ export function buildLandmark(type, b, cols) {
     case 'kizkulesi': buildKizKulesi(g, cols); return g; // [T] yalnız atölye; oyunda city.js kurar
     case 'topkapi': buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] landmarks/topkapi.js
     case 'ortakoy': buildOrtakoy(g, cols, b, landmarkDoors); break; // [T]
-    case 'rumelihisari': buildRumeliHisari(g, cols, b, landmarkDoors); break; // [T]
+    case 'rumelihisari': buildRumeliHisari(g, cols, b, landmarkDoors, landmarkTrees); break; // [T] [YP] avlu ağaçları
     case 'balat': buildBalat(g, cols, b, landmarkDoors); break; // [T]
     case 'pierreloti': buildPierreLoti(g, cols, b, landmarkDoors, landmarkTrees); break; // [T]
     case 'taksim': buildTaksim(g, cols, b, landmarkDoors, landmarkTrees, mosque); break; // [T] landmarks/taksim.js

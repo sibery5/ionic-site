@@ -5,6 +5,7 @@
 // ardında Harem kubbeleri. Çevre: mazgallı sur.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { courtGround, COBBLE, EARTH, SLAB } from './courtyard.js'; // [YP]
 import { M, SM, MM, LEAD, WIN, GOLD, add, archGeo, place, ribDome } from './common.js';
 
 const TAU = Math.PI * 2;
@@ -50,8 +51,13 @@ export function buildTopkapi(g, cols, b, landmarkDoors, landmarkTrees) {
   const { x0, x1, z0, z1, cx, cz } = b;
   const stone = SM('tkStone', '#cfc3aa', 0.4), white = MM('tkWhite', 0xf1ece2);
   // ---- zemin: avlu çimeni + taş yollar ----
-  add(g, new THREE.BoxGeometry(x1 - x0 - 2, 0.1, z1 - z0 - 2), M('tkGrass', { color: 0x5d7f42, roughness: 1 }), cx, 0.05, cz, false);
-  add(g, new THREE.BoxGeometry(x1 - x0 - 2, 0.14, 4), SM('tkPath', '#a89c86', 0.05), cx, 0.07, cz, false);
+  // [YP] düz renk çimen yerine: çimen dokusu, ortada kesme taş alay yolu (Bab-üs Selam → Bab-üs Saade), Kubbealtı ve mutfak
+  // önlerine taş döşeli meydancıklar, servi sıralarının altında toprak yollar
+  courtGround(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, [
+    [x0 + 1, cz - 2, x1 - 1, cz + 2, SLAB, 0.14],
+    [cx - 7, z0 + 14, cx + 15, z0 + 18, COBBLE], [cx - 7, z1 - 18, cx + 15, z1 - 14, COBBLE],
+    [cx - 1, z0 + 18, cx + 1, cz - 2, EARTH], [cx + 9, cz + 2, cx + 11, z1 - 18, EARTH], [cx + 9, z0 + 18, cx + 11, cz - 2, EARTH], [cx - 1, cz + 2, cx + 1, z1 - 18, EARTH],
+  ]);
   // ---- sur (batı duvarında kapı boşluğu) ----
   const wt = 1.6, wh = 7, gw = 13; // gw: Bab-üs Selam genişliği
   wall(g, cols, stone, x0 + 0.8, z0 + 0.8, x1 - 0.8, z0 + 0.8, wh, wt, true);

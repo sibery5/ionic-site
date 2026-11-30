@@ -98,6 +98,8 @@ const BUILD = { t: -1e9 }, BYVAR = new Map();
 const shapeKey = (spec) => [spec.variant, spec.skin, spec.outfit, spec.shoes, spec.hair, spec.brow, spec.accKey, spec.cut || 0, spec.shoeDel || ''].join('|');
 let DEFER = true;
 export function setMHDefer(on) { DEFER = on; }
+// [YP] iç mekân girişi: bu karede yeni gövde birleştirilmesin (dükkâncı önce aynı gövde tipinin hazır şekliyle, sonraki karelerde kendi şekliyle)
+export function mhDeferFrame() { BUILD.t = performance.now(); }
 export function mhShouldDefer(spec) { return DEFER && !SHAPES.has(shapeKey(spec)) && BYVAR.has(spec.variant) && performance.now() - BUILD.t < 45; }
 // spec: { variant, skin, outfit, shoes, hair, brow, accKey }, acc: kodla üretilen aksesuar geometrisi (şapka, gözlük, yelek) ya da null
 // accMap: { head: {c:[x,y,z], r:[rx,ry,rz]}, torso: {rx, rf, rb} } — aksesuarın oturduğu kodla üretilmiş baş/gövde ölçüleri

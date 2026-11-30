@@ -287,6 +287,8 @@ export function buildBuildings(city) {
         const y = 3.8 + (f - 1) * 3.2;
         P.balcony.addTRS(px, y - 0.08, pz, rotY, bw, 1, 1, col.clone().lerp(new THREE.Color(1, 1, 1), 0.3));
         P[style === 5 ? 'glassrail' : 'railing'].addTRS(px, y, pz, rotY, bw, 1, 1);
+        // [YP] çarpışma görünenle aynı: döşeme + korkuluk (cepheden 1,15 m, kaldırımın üstünde ≥ 3,6 m; yere inen yaya/araç etkilenmez)
+        cols.addLocal(px, pz, rotY, 0, 0.575, bw, 1.15, y - 0.08, y + 1.05, 'balcony');
         if (r.chance(0.12)) P.potted.addTRS(px + (fcode < 2 ? r.float(-bw / 3, bw / 3) : 0), y + 0.08, pz + (fcode >= 2 ? r.float(-bw / 3, bw / 3) : 0), rotY);
       }
     }
@@ -311,7 +313,9 @@ export function buildBuildings(city) {
       q.setFromAxisAngle(up, rotY);
       m.compose(v3.set(px, 3.42 + dy, pz), q, s3.set(sw, sh, 1));
       signs.add(m, null, { aUV: atlas.uv(key) });
-      if (b.type === 'apartment' || SHOP_TYPES.has(b.type)) P.awning.addTRS(px, 2.95 + dy, dd.z + nz * 0.05, rotY, sw / 4.2, 1, 1, new THREE.Color(['#a01818', '#1d5a2d', '#1d3d6e', '#c98a1a', '#6e1d5a', '#e0e0e0'][b.colorIdx % 6]));
+      // [YP] tente: biraz daha yatık (dikey ölçek 0,75), alt kenarı (taşıyıcı çubuklar) kaldırımdan 2,55 m (yaya geçiş yüksekliği ≥ 2,5); tabela çıkmanın altına indiyse tente yok
+      // (eskiden 2,03 m'ye iniyor, kaldırımı baş hizasında kapatıyordu)
+      if (!signLow && (b.type === 'apartment' || SHOP_TYPES.has(b.type))) P.awning.addTRS(px, 3.0, dd.z + nz * 0.05, rotY, sw / 4.2, 0.75, 1, new THREE.Color(['#a01818', '#1d5a2d', '#1d3d6e', '#c98a1a', '#6e1d5a', '#e0e0e0'][b.colorIdx % 6]));
     }
     if (b.type === 'bank' || (b.sign >= 0 && b.colorIdx % 9 === 0)) { const [ax, az] = frontPos(Math.min(L - 1, 1.2), 0.02); P.atm.addTRS(ax, 0.15, az, rotY); cols.addLocal(ax, az, rotY, 0, 0.18, 0.95, 0.38, 0, 1.85, 'atm'); }
     if (b.forSale && fcode < 2) { const [px, pz] = frontPos(L / 2, 0.06); P.forsale.addTRS(px, 4.6, pz, rotY); }

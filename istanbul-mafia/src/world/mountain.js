@@ -70,44 +70,65 @@ export function mountainMaterial(q) {
   const G = grassPBR(q), R = rockSet(q), S = gravelSet(q), nz = noiseTexture();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, normalMap: R.normalMap });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet });
+    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet, uMaxH: { value: MOUNTAIN.maxH || 60 } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMt; varying vec2 vMt; varying vec3 vWP; varying vec3 vWN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vMt = aMt; vec4 wq = modelMatrix * vec4(transformed, 1.0); vWP = wq.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vMt; varying vec3 vWP; varying vec3 vWN;
-        uniform sampler2D tGA, tGN, tRA, tRN, tSA, tSN, tNoise; uniform float uWet;
+        uniform sampler2D tGA, tGN, tRA, tRN, tSA, tSN, tNoise; uniform float uWet, uMaxH;
         ${NAT_GRASS}
         vec3 mN; float mR;`)
       .replace('#include <map_fragment>', `
         vec3 wn = normalize(vWN); vec2 wp = vWP.xz;
-        vec4 nzL = texture2D(tNoise, wp / 97.0), nzM = texture2D(tNoise, wp / 13.0);
-        float slope = 1.0 - wn.y;
-        // kaya: dik yamaçlar (üç düzlemli izdüşüm; dikeyde xy/zy)
+        vec4 nzL = texture2D(tNoise, wp / 97.0), nzM = texture2D(tNoise, wp / 13.0), nzX = texture2D(tNoise, wp / 410.0);
+        float slope = 1.0 - wn.y; // 0 düz · 0,1 ≈ 25° · 0,24 ≈ 40° · 0,5 = 60°
+        // [YP] doku tekrarı belli olmasın: her doku iki ölçek + döndürülmüş ikinci örnek, geniş gürültüyle karışır
+        vec2 wr = mat2(0.8, -0.6, 0.6, 0.8) * wp;
+        float tb = smoothstep(0.3, 0.7, nzL.a);
         vec3 an = abs(wn); vec2 ruv = (an.x > an.z ? vec2(vWP.z, vWP.y) : vec2(vWP.x, vWP.y)) / 6.0;
         if (an.y > 0.75) ruv = wp / 6.0;
-        vec4 rA = texture2D(tRA, ruv), rN = texture2D(tRN, ruv);
-        vec4 gA = texture2D(tGA, wp / 3.4), gN = texture2D(tGN, wp / 3.4);
-        vec4 sA = texture2D(tSA, wp / 2.2), sN = texture2D(tSN, wp / 2.2);
-        float rockW = smoothstep(0.24, 0.42, slope + (nzM.r - 0.5) * 0.22 + rN.a * 0.08);
-        rockW = max(rockW, smoothstep(0.72, 0.8, nzL.b + nzM.g * 0.2) * 0.9); // kaya çıkıntıları
+        vec4 rA = mix(texture2D(tRA, ruv), texture2D(tRA, ruv * 0.37 + 0.31), 0.35), rN = texture2D(tRN, ruv);
+        vec4 gA = mix(texture2D(tGA, wp / 3.4), texture2D(tGA, wr / 7.9), tb), gN = mix(texture2D(tGN, wp / 3.4), texture2D(tGN, wr / 7.9), tb);
+        vec4 sA = mix(texture2D(tSA, wp / 2.2), texture2D(tSA, wr / 5.3), tb), sN = texture2D(tSN, wp / 2.2);
+        // [YP] eğim/yükseklik katmanları (geçişler gürültüyle bozulmuş, yumuşak):
+        //   düz → çimen · orta eğim (≈ 22-38°) → toprak + çalı · dik (> ≈ 40°) → kaya · zirve kuşağı → çıplak kaya/çakıl
+        float jit = (nzM.r - 0.5) * 0.1 + (nzL.g - 0.5) * 0.06;
+        float hN = clamp(vWP.y / max(uMaxH, 1.0), 0.0, 1.5);
+        float midW = smoothstep(0.07, 0.15, slope + jit);
+        float rockW = smoothstep(0.2, 0.32, slope + jit + rN.a * 0.06);
+        float peakW = smoothstep(0.72, 0.9, hN + (nzM.g - 0.5) * 0.12) * (0.55 + 0.45 * smoothstep(0.04, 0.12, slope));
+        rockW = max(rockW, smoothstep(0.74, 0.82, nzL.b + nzM.g * 0.2) * 0.85); // kaya çıkıntıları
         float grav = vMt.x; // yol banketi
-        float soil = clamp(smoothstep(0.5, 0.68, nzL.g + (nzM.b - 0.5) * 0.3) + vMt.y, 0.0, 1.0); // toprak / iğne yaprak örtüsü
-        // [A4] doğal yeşil (eski renk çarpanı dokunun sarılığını artırıyordu); güneye bakan yamaçlar biraz daha kuru
-        vec3 cG = natGrass(gA.rgb, clamp(nzL.r * 0.55 + max(wn.z, 0.0) * 0.3, 0.0, 1.0)) * (0.85 + nzM.a * 0.2);
-        vec3 cSoil = mix(vec3(0.2, 0.15, 0.1), vec3(0.27, 0.2, 0.13), nzM.r) * (0.75 + sA.r * 0.5);
+        float soil = clamp(smoothstep(0.55, 0.72, nzL.g + (nzM.b - 0.5) * 0.3) + vMt.y, 0.0, 1.0); // düzlükte toprak / iğne yaprak lekeleri
+        // [A4] doğal yeşil; güneye bakan yamaçlar biraz daha kuru; geniş ölçekte ton değişimi (çayır lekeleri)
+        vec3 cG = natGrass(gA.rgb, clamp(nzL.r * 0.5 + max(wn.z, 0.0) * 0.25 + (nzX.r - 0.5) * 0.4, 0.0, 1.0)) * (0.82 + nzM.a * 0.2 + (nzX.g - 0.5) * 0.12);
+        vec3 cSoil = mix(vec3(0.21, 0.155, 0.1), vec3(0.3, 0.22, 0.14), nzM.r) * (0.75 + sA.r * 0.5);
         vec3 cNeedle = vec3(0.24, 0.16, 0.09) * (0.8 + gA.g * 0.6);
-        vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil * (1.0 - rockW));
-        vec3 cR = rA.rgb * mix(vec3(1.0), vec3(1.08, 1.0, 0.9), nzL.g);
+        // çalı: orta eğimde toprağın üstünde koyu yeşil-zeytin öbekler (küçük ölçekli gürültü maskesi)
+        float shrub = smoothstep(0.45, 0.62, nzM.a + (gA.g - 0.4) * 0.6) * (1.0 - rockW);
+        vec3 cShrub = mix(vec3(0.07, 0.1, 0.04), vec3(0.13, 0.15, 0.06), nzL.r) * (0.8 + gA.g * 0.5);
+        vec3 cMid = mix(mix(cSoil, cG * 0.9, 0.25), cShrub, shrub);
+        vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil);
+        alb = mix(alb, cMid, midW);
+        // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
+        vec3 cR = rA.rgb * mix(vec3(1.25, 1.1, 0.86), vec3(1.32, 1.15, 0.88), nzL.g);
+        // çalı lekeleri kaya yüzeyinin kendi izdüşümünde (yatay gürültü dik yüzde dikey çizgilere uzuyordu)
+        vec4 nzR = texture2D(tNoise, ruv * 0.45);
+        cR = mix(cR, cShrub * 1.15, smoothstep(0.5, 0.7, nzR.a + nzR.b * 0.25) * 0.7 * (1.0 - peakW));
+        vec3 cPeak = mix(cR * 1.08, sA.rgb * vec3(0.95, 0.93, 0.9), 0.35 * nzM.b);
         alb = mix(alb, cR, rockW);
+        alb = mix(alb, cPeak, peakW * (1.0 - grav));
         alb = mix(alb, sA.rgb * vec3(1.0, 0.96, 0.9), grav);
-        mR = mix(mix(0.92, rA.a, rockW), sA.a, grav);
-        mN = mix(mix(gN.xyz, rN.xyz, rockW), sN.xyz, grav);
+        float rk = max(rockW, peakW);
+        mR = mix(mix(mix(0.92, 0.96, midW), rA.a, rk), sA.a, grav);
+        mN = mix(mix(gN.xyz, rN.xyz, rk), sN.xyz, grav);
         float wet = uWet * (1.0 - smoothstep(0.3, 0.6, slope) * 0.3);
         alb *= 1.0 - 0.35 * wet; mR = mix(mR, 0.35, wet * 0.7);
-        // [A4] hava perspektifi: uzak yamaçlar soluklaşır ve maviye kayar (sis başlamadan önce derinlik hissi)
-        float aD = smoothstep(220.0, 1500.0, distance(vWP, cameraPosition));
-        alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))) * vec3(0.82, 0.95, 1.2), aD * 0.5);
+        // [YP] hava perspektifi: uzak yamaçlar hafifçe soluklaşır (doygunluk düşer, ton nötr-sıcak gri). 3.0'da %50'ye varan
+        // maviye kaydırma dağın tamamını mavimsi gösteriyordu; mavi tonu zaten sis veriyor.
+        float aD = smoothstep(300.0, 1600.0, distance(vWP, cameraPosition));
+        alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 0.99, 0.97), aD * 0.35);
         diffuseColor.rgb *= alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mR;')
       .replace('#include <normal_fragment_maps>', 'vec3 mapN = mN * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
@@ -167,9 +188,13 @@ function mountainGrass(M, q) {
         vec2 cell = uOrigin + aGrid * uSpacing;
         float rr = gh(cell * 1.31);
         vec2 wpos = cell + (vec2(gh(cell + 1.3), gh(cell + 7.1)) - 0.5) * uSpacing * 1.4;
-        vec4 hm = texture2D(tHM, (wpos - uM.xy) * uM.zw + uHalf);
+        vec2 huv = (wpos - uM.xy) * uM.zw;
+        vec4 hm = texture2D(tHM, huv + uHalf);
+        // [YP] dağ alanı dışında öbek yok: kenarda kenetlenen doku yükseklik/maskeyi şehrin üstüne taşıyor, öbekler havada çıkıyordu
+        hm.g *= step(0.0, huv.x) * step(huv.x, 1.0) * step(0.0, huv.y) * step(huv.y, 1.0);
         float dist = length(wpos - uCam.xz);
-        float patchy = smoothstep(0.25, 0.6, gh(floor(wpos / 3.0)) * 0.6 + hm.g * 0.5);
+        // [YP] yakında yoğun (boşluksuz çayır), uzaklaştıkça öbekli
+        float patchy = mix(1.0, smoothstep(0.25, 0.6, gh(floor(wpos / 3.0)) * 0.6 + hm.g * 0.5), smoothstep(6.0, 22.0, dist));
         float s = smoothstep(0.35, 0.8, hm.g) * patchy * (1.0 - smoothstep(uRadius * 0.5, uRadius, dist)) * (0.7 + rr * 0.6);
         float ang = rr * 6.2831; float ca = cos(ang), sa = sin(ang);
         vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * (0.8 + gh(cell + 3.3) * 0.6), position.x * sa + position.z * ca) * s;

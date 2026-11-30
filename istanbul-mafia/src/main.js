@@ -311,6 +311,7 @@ class Game {
     } catch (e) { console.error(e); }
     this.scene.remove(warm);
     if (this.villa) { try { this.villa.warm(); mark('Villa iç mekânı ' + this.villa.warmMs + ' ms'); } catch (e) { console.error(e); } } // [V3] ilk giriş donması
+    try { this.interiors.warm(); mark('İç mekânlar ' + this.interiors.warmMs + ' ms'); } catch (e) { console.error(e); } // [YP] ilk giriş donması
     for (const c of warm.children) { const ud = c.userData; if (ud && ud.lightsMat) ud.lightsMat.dispose(); if (ud && ud.plateGeo) ud.plateGeo.dispose(); }
     mark('Menü');
     this.ui.hideLoading();
@@ -537,6 +538,7 @@ class Game {
     if (this.player) this.scene.remove(this.player.model.root);
     this.player = new Player(this, state.look);
     this.scene.add(this.player.model.root);
+    try { this.interiors.warmPlayer(); } catch (e) { console.error(e); } // [YP] oyuncu gövdesi iç mekân ışığında
     const p = this.player;
     p.hp = state.hp; p.armor = state.armor;
     for (const [id, w] of Object.entries(state.weapons)) {
