@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { RNG } from '../core/util.js';
 import { TILE, TILE_SIZE, headDims, headUV, EYE_UV, LABEL_UV, gearLabel } from './charTex.js';
-import { mhVariant, mhGeometry, mhHead, mhShouldDefer } from './charMH.js';
+import { mhVariant, mhGeometry, mhHead, mhShouldDefer, mhShapeReady, mhShapeStep, mhStepAllowed } from './charMH.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -498,12 +498,28 @@ function accKeyOf(L, hat) {
 
 // [donma] bekleyen (geçici şekilli) model kendi şekline geçebilir mi? Geometri üretmeden yalnız bütçeyi sorar
 // (her karede geometri üretip atmak hem bellek hem ekran kartı tamponu sızdırıyordu).
+// [SON2] Kendi şekli henüz yoksa şekil karelere bölünerek kurulur (mhShapeStep, karede ≤ ~8 ms); hazır olunca geçiş ucuz.
+// Eskiden bütçe açılınca tek karede tam kurulum (20-61 ms) yapılıyordu.
+const ACCC = new Map(); // parçalı kurulumun aksesuar girdisi → son geçişte yeniden üretilmesin
 export function mhPendingReady(L) {
   const R = rigFor(L); if (!R.mh) return true;
   const top = topKind(L), pants = pantsKind(L), shoes = shoeKind(L), hat = hatKind(L);
   const spec = mhSpec(L, R, top, pants, shoes, hat);
-  spec.accKey = hat !== 'none' || L.glasses || L.vest || L.helmet || L.earrings || ACC_ON(L) ? accKeyOf(L, hat) : '';
-  return !mhShouldDefer(spec);
+  const need = hat !== 'none' || L.glasses || L.vest || L.helmet || L.earrings || ACC_ON(L);
+  spec.accKey = need ? accKeyOf(L, hat) : '';
+  if (mhShapeReady(spec)) return true;
+  if (!mhStepAllowed()) return false;
+  return mhShapeStep(spec, () => { const a = need ? accFor(L, R, shoes, hat) : null; if (ACCC.size > 24) ACCC.delete(ACCC.keys().next().value); ACCC.set(lookKey(L), a); return a; });
+}
+function accFor(L, R, shoes, hat) {
+  let acc = buildCharGeometry({ ...L, ...ACC_OFF, noMH: true, beard: 'none', codeShoe: CODE_SHOE.has(shoes) }, 1, true);
+  const D = headDims(R.f), hb = acc.userData.headBase, G = gearFit({ ...L, noMH: true });
+  const accMap = { head: { c: [hb[0], hb[1] + D.cy, hb[2] + D.cz], r: [D.rx, D.ry, D.rz] }, torso: { rx: G.rx, rf: G.rf, rb: G.rb },
+    // [S2] gözlük göz hizası (kod başı), şapka büyütme/indirme, kol eklemleri (saat/tespih/el çantası taşıma)
+    footK: shoes === 'sneaker' || shoes === 'hightop' ? 1.14 : 1, eyeY: hb[1] + D.cy + 0.012, eyeZ: hb[2] + D.cz + D.rz, glasses: !!L.glasses, joints: rigFor({ ...L, noMH: true }).pos,
+    hat: { cap: [1.08, -0.022], bere: [1.07, -0.014], kasket: [1.09, -0.016], bandana: [1.05, -0.006], fedora: [1.07, -0.024], panama: [1.07, -0.024] }[hat] || null };
+  if (!acc.index || !acc.index.count) acc = null;
+  return acc ? { acc, accMap } : null;
 }
 
 export function buildCharGeometry(L, lod = 0, accOnly = false) {
@@ -514,17 +530,10 @@ export function buildCharGeometry(L, lod = 0, accOnly = false) {
     const need = hat !== 'none' || L.glasses || L.vest || L.helmet || L.earrings || ACC_ON(L);
     spec.accKey = need ? accKeyOf(L, hat) : '';
     if (mhShouldDefer(spec)) { spec.defer = true; return mhGeometry(spec, lod, null, null); } // [donma] bu kare bütçe doldu
-    let acc = null, accMap = null;
-    if (need) {
-      acc = buildCharGeometry({ ...L, ...ACC_OFF, noMH: true, beard: 'none', codeShoe: CODE_SHOE.has(shoes) }, 1, true);
-      const D = headDims(R.f), hb = acc.userData.headBase, G = gearFit({ ...L, noMH: true });
-      accMap = { head: { c: [hb[0], hb[1] + D.cy, hb[2] + D.cz], r: [D.rx, D.ry, D.rz] }, torso: { rx: G.rx, rf: G.rf, rb: G.rb },
-        // [S2] gözlük göz hizası (kod başı), şapka büyütme/indirme, kol eklemleri (saat/tespih/el çantası taşıma)
-        footK: shoes === 'sneaker' || shoes === 'hightop' ? 1.14 : 1, eyeY: hb[1] + D.cy + 0.012, eyeZ: hb[2] + D.cz + D.rz, glasses: !!L.glasses, joints: rigFor({ ...L, noMH: true }).pos,
-        hat: { cap: [1.08, -0.022], bere: [1.07, -0.014], kasket: [1.09, -0.016], bandana: [1.05, -0.006], fedora: [1.07, -0.024], panama: [1.07, -0.024] }[hat] || null };
-      if (!acc.index || !acc.index.count) acc = null;
-    }
-    return mhGeometry(spec, lod, acc, accMap);
+    // [SON2] şekil önbellekteyse aksesuar girdisi kullanılmaz (mhGeometry yalnız renk doldurur): yeniden üretme
+    const lk = lookKey(L), pre = ACCC.get(lk); ACCC.delete(lk);
+    const a = mhShapeReady(spec) ? pre || null : need ? (pre !== undefined ? pre : accFor(L, R, shoes, hat)) : null;
+    return mhGeometry(spec, lod, a ? a.acc : null, a ? a.accMap : null);
   }
   const Q = LODQ[clamp(lod, 0, 2)], mb = new MB();
   const f = R.f, b = R.bk, fat = R.fat;
