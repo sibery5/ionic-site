@@ -13,7 +13,7 @@ import { granitePBR } from '../core/textures.js';
 import { RNG } from '../core/util.js';
 import { addBarrier } from './zones.js';
 import { MOUNTAIN, initMountain } from './terrain.js';
-import { buildMountainWorld, silhouetteHeight, mountainMaterial } from './mountain.js';
+import { buildMountainWorld, buildMountainRange } from './mountain.js';
 
 const CONT_COLS = [0xb8322a, 0x2a5aa0, 0x2f7d4a, 0xd08a2a, 0x8a8f94, 0x6a3a8a, 0xc8b030, 0x1e6e78, 0xe0e0dc, 0x9a4a2a];
 
@@ -178,42 +178,8 @@ export function buildForest(city) {
   // orman girişi tabelası
   const e0 = FOREST.road[0];
   city.addSign('military', e0.x + 5, 99, e0.z, 0, 0.01, 0.01); // atlas ısınması (görünmez)
-  buildMountains(city);
+  buildMountainRange(city);
 }
 
-// [YP] sırtlar: [haritadan uzaklık, yükseklik, yarı genişlik, z frekansı, faz]
-const RIDGES = [[140, 62, 85, 0.013, 0.4], [330, 98, 105, 0.009, 2.1], [560, 150, 150, 0.006, 4.0]];
-// Harita dışında dağ silüeti (x > 1000): düşük çokgen yükseklik alanı, çarpışmasız (oyuncu oraya gidemez)
-function buildMountains(city) {
-  const nx = 70, nz = 110, X0 = 999, X1 = 1700, Z0 = 120, Z1 = 980;
-  const g = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
-  const p = g.attributes.position, c = new Float32Array(p.count * 3);
-  const hsh = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    const u = (x - X0) / (X1 - X0);
-    const edge = Math.min(1, (x - X0) / 60) * Math.min(1, (z - Z0) / 80) * Math.min(1, Math.max(0, (Z1 - 120 - z) / 160));
-    // [YP] katmanlı silüet: tek tümsek dizisi yerine arka arkaya üç sırt (her biri kendi tepe dizisiyle, gerideki daha yüksek);
-    // hava perspektifiyle arka sırtlar soluklaşır → derinlik. Sırtlar arası vadiler sırtların en büyüğüyle (yumuşak max) oluşur.
-    let h = 0;
-    for (const [dx, A, W, f, ph] of RIDGES) {
-      const crest = 0.55 + 0.25 * Math.sin(z * f + ph) + 0.2 * Math.sin(z * f * 2.7 + ph * 1.7) + (hsh(Math.round(z / 23) + ph, dx) - 0.5) * 0.25;
-      const across = Math.exp(-(((x - X0 - dx) / W) ** 2));
-      const r = A * crest * across;
-      h = Math.max(h, r) + Math.min(h, r) * 0.25; // yumuşak birleşim: sırt etekleri birbirine dolar
-    }
-    h += hsh(Math.round(x / 18), Math.round(z / 18)) * 8 + u * 25;
-    h *= Math.min(1, u * 2.2 + 0.25) * edge;
-    h = silhouetteHeight(x, z, h - 3) - 0.6 * Math.max(0, 1 - (x - X0) / 30);
-    p.setY(i, Math.max(-6, h));
-    const k = Math.min(1, h / 140);
-    c[i * 3] = 0.16 + k * 0.18; c[i * 3 + 1] = 0.24 + k * 0.12; c[i * 3 + 2] = 0.14 + k * 0.1;
-  }
-  // dağın kendi zemin malzemesi (çim/kaya/toprak) → yamaç harita dışına kesintisiz uzanır
-  g.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
-  g.deleteAttribute('uv'); void c;
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mountainMaterial(city.quality));
-  m.receiveShadow = true; m.name = 'mountains';
-  city.group.add(m);
-}
+// [SON2] harita dışı sıradağlar mountain.js buildMountainRange içinde (eski tek parça silüet kaldırıldı)
+

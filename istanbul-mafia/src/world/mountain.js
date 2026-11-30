@@ -8,10 +8,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FOREST } from './map.js';
-import { MOUNTAIN, terrainHeight, roadDistance, naturalHeight, initMountain } from './terrain.js';
+import { MOUNTAIN, terrainHeight, roadDistance, initMountain } from './terrain.js';
 import { SHARED, NAT_GRASS, pbrMaterial, markingMaterial } from './shaders.js';
 import { asphaltPBR, grassPBR, ashlarPBR, steelPBR, noiseTexture, fbm, vnoise } from '../core/textures.js';
 import { RNG } from '../core/util.js';
+import { rangeHeight, farLayerHeight } from './mountain_range.js'; // [SON2]
 
 // ---------- prosedürel kaya / çakıl dokuları ----------
 function hI(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -70,7 +71,7 @@ export function mountainMaterial(q) {
   const G = grassPBR(q), R = rockSet(q), S = gravelSet(q), nz = noiseTexture();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, normalMap: R.normalMap });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet, uMaxH: { value: MOUNTAIN.maxH || 60 } });
+    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet, uMaxH: { value: Math.max(MOUNTAIN.maxH || 60, 130) } }); // [SON2] sıradağ 250 m'ye çıkıyor: zirve kuşağı mutlak ~95 m üstü
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMt; varying vec2 vMt; varying vec3 vWP; varying vec3 vWN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vMt = aMt; vec4 wq = modelMatrix * vec4(transformed, 1.0); vWP = wq.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
@@ -111,6 +112,10 @@ export function mountainMaterial(q) {
         vec3 cMid = mix(mix(cSoil, cG * 0.9, 0.25), cShrub, shrub);
         vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil);
         alb = mix(alb, cMid, midW);
+        // [SON2] harita dışı yamaçlar: ağaç sınırının altında çam ormanı örtüsü (taç lekeleri) — uzaktan koyu yeşil, sırtta kaya
+        float forest = step(1000.5, vWP.x) * (1.0 - smoothstep(80.0, 125.0, vWP.y + (nzM.g - 0.5) * 36.0)) * smoothstep(0.3, 0.55, nzL.r + nzM.a * 0.45);
+        vec3 cFor = mix(vec3(0.045, 0.075, 0.03), vec3(0.085, 0.105, 0.045), nzM.r) * (0.75 + gA.g * 0.5);
+        alb = mix(alb, cFor, forest * (1.0 - midW * 0.3));
         // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
         vec3 cR = rA.rgb * mix(vec3(1.25, 1.1, 0.86), vec3(1.32, 1.15, 0.88), nzL.g);
         // çalı lekeleri kaya yüzeyinin kendi izdüşümünde (yatay gürültü dik yüzde dikey çizgilere uzuyordu)
@@ -371,12 +376,55 @@ export function buildMountainWorld(city) {
   return out;
 }
 
-// Harita dışındaki sıradağ silüeti yüksekliği: dağın doğal yamacına sürekli bağlanır
-export function silhouetteHeight(x, z, old) {
-  const M = MOUNTAIN;
-  if (!M.ready || z < M.z0 - 40 || z > M.z1 + 40) return old;
-  const zc = Math.max(M.z0, Math.min(M.z1, z));
-  const h0 = naturalHeight(Math.min(x, 1000), zc) * (1 + 0.8 * Math.min(1, Math.max(0, x - 1000) / 260));
-  const fade = z < M.z0 ? 1 - (M.z0 - z) / 40 : z > M.z1 ? 1 - (z - M.z1) / 40 : 1;
-  return Math.max(old, h0 * fade);
+// [SON2] Harita dışındaki sıradağlar (eski locations.js buildMountains + silhouetteHeight yerine).
+// Yakın sıradağ (x 999..1800): dağ zemin malzemesiyle (çim/toprak/kaya/orman), haritadaki yamaca dikişsiz bağlanır.
+// Uzak katmanlar (x 1800..3700): düşük çokgen, sise tam gömülmez (soluk ama okunur siluet: hava perspektifi).
+export function buildMountainRange(city) {
+  if (!initMountain()) return null;
+  const mk = (X0, X1, Z0, Z1, nx, nz, fn) => {
+    const g = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, fn(p.getX(i), p.getZ(i)));
+    g.deleteAttribute('uv'); g.computeVertexNormals();
+    return g;
+  };
+  const q = city.quality, lo = q === 'low';
+  // ~6 m ızgara (düşükte ~9 m): sırt ve dere oluklarını taşıyacak kadar sık
+  const near = mk(999, 1800, -160, 1220, lo ? 90 : 135, lo ? 150 : 230, rangeHeight);
+  near.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(near.attributes.position.count * 2), 2));
+  const m = new THREE.Mesh(near, mountainMaterial(q));
+  m.receiveShadow = true; m.name = 'mountains';
+  city.group.add(m);
+  const far = mk(1780, 3700, -1300, 2500, lo ? 60 : 96, lo ? 90 : 150, farLayerHeight);
+  const fm = new THREE.Mesh(far, farRangeMaterial());
+  fm.name = 'mountainsFar';
+  city.group.add(fm);
+  return { near: m, far: fm };
+}
+
+// uzak sıradağ malzemesi: eğime göre koyu orman / kaya; sis üst sınırla karışır (uzaklık arttıkça daha soluk ama kaybolmaz)
+let _fmat = null;
+function farRangeMaterial() {
+  if (_fmat) return _fmat;
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP2; varying vec3 vWN2;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN2 = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP2; varying vec3 vWN2;')
+      .replace('#include <map_fragment>', `
+        float sl = 1.0 - normalize(vWN2).y;
+        vec3 cF = vec3(0.075, 0.1, 0.055), cR = vec3(0.36, 0.33, 0.29);
+        diffuseColor.rgb *= mix(cF, cR, smoothstep(0.18, 0.4, sl) * 0.8 + smoothstep(260.0, 420.0, vWP2.y) * 0.4);`)
+      .replace('#include <fog_fragment>', `
+        #ifdef USE_FOG
+          float fF = smoothstep(fogNear, fogFar, vFogDepth);
+          // katman derinliği: en öndeki ~%55, en arkadaki ~%82 soluk; sisli havada tamamen gömülebilir (fogFar küçük)
+          float cap = mix(0.55, 0.82, smoothstep(1400.0, 3200.0, vFogDepth));
+          cap = mix(cap, 1.0, smoothstep(1200.0, 400.0, fogFar));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(fF, cap));
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'mountainFar';
+  _fmat = mat;
+  return mat;
 }

@@ -468,8 +468,24 @@ export class CityMap {
       this.buildings = this.buildings.filter((bl) => !forestIds.has(bl.block));
       this.buildings.forEach((bl, i) => { if (bl.id !== i) { if (!this._idWarn) console.error('orman: bina kimliği kaydı', bl.id, i); this._idWarn = true; bl.id = i; } });
     }
+    this.reserveStadium(); // [SON2]
     for (const b of this.blocks) if (b.kind === 'villa') this.villaPlots(b);
     this.claimPlayerVilla();
+  }
+
+  // [SON2] Ş planı stadyumu (cityplan.js findPark(-88, -337), 60 m) bir park bloğuna kurulur; o park rastgele seçiliyordu
+  // (r.chance 0.05). T simge arsaları rastgele sayı dizisini kaydırınca bu noktada park kalmadı ve Kartal Arena hiç kurulmuyordu
+  // (sehir4 testi: stadyum arsası 0, tribün 0). Arsa artık şansa bırakılmaz: parselleme yine yapılır (dizi ve diğer bloklar
+  // aynı kalsın), en yakın şehir bloğu sonradan boşaltılıp parka çevrilir.
+  reserveStadium() {
+    const X = -88, Z = -337, R = 60;
+    if (this.parks.some((b) => !b.landmark && Math.hypot(b.cx - X, b.cz - Z) < R)) return;
+    let best = null, bd = R;
+    for (const b of this.blocks) { const d = Math.hypot(b.cx - X, b.cz - Z); if (b.kind === 'city' && !b.landmark && d < bd) { bd = d; best = b; } }
+    if (!best) return;
+    best.kind = 'park'; this.parks.push(best);
+    this.buildings = this.buildings.filter((bl) => bl.block !== best.id);
+    this.buildings.forEach((bl, i) => { bl.id = i; });
   }
 
   // [villa] Parseldeki blokları 'zone' yapar, oradaki satılık yalıları kaldırır. Rastgele sayı dizisi bozulmasın diye
