@@ -90,6 +90,36 @@ module.exports = async (p, out) => {
     return { d0, tr, td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
   });
   check('Jet: iniş (takım açık, hasarsız) ve pistte durma', !j5.destroyed && j5.td && j5.tStop > 0 && j5.stopZ > -965 && j5.stopZ < -415 && Math.abs(j5.stopX - 946) < 16, j5);
+  // ---------- 5b) [Ş4] iniş, güneyden (+z → −z): yaklaşma koridoru Üsküdar binalarının üstünden geçer ----------
+  const j5b = await p.evaluate(() => {
+    const g = game, v = window.__j;
+    // şehrin üstünden (z = +250, Üsküdar), pist yönünde (0, −z), 55 m/s, süzülüş çizgisi üstünde, takım açık
+    v.q.setFromEuler(new v.mesh.rotation.constructor(0, Math.PI, 0, 'YXZ')); v.rate.set(0, 0, 0);
+    v.pos.set(946, 51, 250); v.V.set(0, 0, -55); v.throttleLv = 0.3; v.grounded = false; v.gear = true; v.mousePitch = 0; v.hp = v.def && v.def.hp || v.hp;
+    const zTD = -480; let minClr = 1e9, minAt = null; let t = 0, tStop = -1, maxSink = 0, td = null; const tr = []; const d0 = { destroyed: v.destroyed, hp: Math.round(v.hp), drv: !!v.driver };
+    sim(50, () => {
+      t += 1 / 30; const s = __st(v); const k = [];
+      g.input.mouse.dy = 0;
+      if (!v.grounded) {
+        const ht = Math.max(0, (v.pos.z - zTD) * 0.07);
+        if (v.pos.z > -415 && s.agl < minClr) { minClr = s.agl; minAt = [Math.round(v.pos.z), Math.round(v.pos.y), Math.round(v.lastGround || 0)]; }
+        const vyD = s.agl < 5 ? -0.8 : Math.max(-5, Math.min(2, (ht - s.agl) * 0.4 - s.sp * 0.07));
+        const gD = Math.asin(Math.max(-0.3, Math.min(0.3, vyD / Math.max(20, s.sp)))) + Math.max(-0.05, Math.min(0.05, (vyD - v.vy) * 0.01)); // hedef burun açısı
+        g.input.mouse.dy = Math.max(-20, Math.min(20, (s.climb - gD) / 0.0022 * 0.3));
+        if (s.sp < 54) k.push('KeyW'); else if (s.sp > 62) k.push('KeyS');
+        maxSink = Math.max(maxSink, -v.vy);
+      } else {
+        if (!td) td = { z: Math.round(v.pos.z), kmh: Math.round(s.sp * 3.6), t: +t.toFixed(1), sink: +maxSink.toFixed(1) };
+        k.push('KeyS'); if (tStop < 0 && v.speedA < 0.5) tStop = t;
+      }
+      if (tr.length < 12 && Math.round(t * 30) % 10 === 0) tr.push([+t.toFixed(1), +s.sp.toFixed(1), +s.climb.toFixed(2), +v.vy.toFixed(1), Math.round(s.agl), g.input.mouse.dy | 0, k.join('+')]);
+      __keys(k);
+    });
+    g.input.mouse.dy = 0;
+    __keys([]);
+    return { minClr: +minClr.toFixed(1), minAt, d0, tr, td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
+  });
+  check('[Ş4] Jet: güneyden iniş (şehir üstünden, engele ≥ 2 m, hasarsız), pistte durma', !j5b.destroyed && j5b.td && j5b.td.z < -415 && j5b.tStop > 0 && j5b.stopZ > -965 && j5b.stopZ < -415 && Math.abs(j5b.stopX - 946) < 16 && j5b.minClr > 2 && j5b.hp === j5b.d0.hp, j5b);
   // ---------- 6) jet füzesi: burun konisinde 1 sn -> kilit, sağ tık -> güdümlü füze ----------
   const j6 = await p.evaluate(() => {
     const g = game, v = window.__j; v.grounded = false;

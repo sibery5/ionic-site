@@ -10,7 +10,7 @@ import { applyCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş4
 // Kurgusal adlar (gerçek marka yok)
 const BAKKAL_NAMES = ['Hüsnü Bakkal', 'Kardeşler Bakkaliyesi', 'Yıldız Bakkal', 'Bereket Bakkal', 'Çınar Bakkal', 'Ümit Gıda', 'Köşe Bakkal', 'Dostlar Bakkaliyesi', 'Saadet Bakkal', 'Mahalle Bakkalı', 'Aydın Bakkal', 'Nur Bakkal', 'Huzur Gıda', 'Bizim Bakkal', 'Lale Bakkal', 'Pınar Bakkal', 'Güven Bakkal', 'Sedef Bakkal'];
 const MARKET_NAMES = ['Güneş Market', 'Bolluk Süpermarket', 'Kiler Market', 'Sepet Market', 'Tazelik Market', 'Bereket Süpermarket'];
-const KAFE_NAMES = ['Kahve Durağı', 'Fincan Kafe', 'Martı Kahvesi', 'Köşebaşı Kafe', 'Lale Kahve', 'Demlik Çay Evi', 'Sahaf Kafe', 'Çınaraltı', 'Mavi Kapı Kafe', 'Kumru Kahve', 'Sedir Kafe', 'Fıstık Kahve', 'Ihlamur Kafe', 'Rıhtım Kahvesi'];
+import { KAFE_NAMES } from './s4_signs.js'; // [Ş4] adlı tabelalar
 export const AVM_NAME = 'Boğaziçi Park AVM';
 
 export const CAFES = []; // { b, name, terrace:{x0,x1,z0,z1}, nz, seats:[{x,z,heading,table}], tables:[{x,z}] }
