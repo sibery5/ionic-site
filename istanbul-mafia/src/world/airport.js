@@ -294,11 +294,11 @@ export function buildAirportWorld(city) {
   return city.airport;
 }
 
-// Uçuş yolları: zamanlı ara noktalar [t, x, z, y, hızlanan?]. Pist 1: güneyden süzülüş, teker koyma (z −430), frenleme,
+// Uçuş yolları: zamanlı ara noktalar [t, x, z, y, hızlanan?]. Pist 1: güneyden süzülüş (3°, [Ş4] yaklaşma koridoru approach.js), teker koyma (z −470), frenleme,
 // bağlantıdan taksi yoluna çıkış ve güneye taksi. Pist 2: pist başında bekleme, kalkış koşusu, tırmanış.
 const X1 = 946, X2 = 917, TX = 899;
 const PATHS = [
-  { cycle: 112, pts: [[0, X1, 300, 38], [22, X1, -430, 0], [37, X1, -850, 0], [44, X1, -915, 0], [50, 940, -930, 0], [58, TX, -930, 0], [100, TX, -470, 0], [104, TX, -440, 0]] },
+  { cycle: 112, pts: [[0, X1, 300, 40], [22, X1, -470, 0], [37, X1, -850, 0], [44, X1, -915, 0], [50, 940, -930, 0], [58, TX, -930, 0], [100, TX, -470, 0], [104, TX, -440, 0]] },
   { cycle: 96, off: 30, pts: [[0, X2, RWY2.z1 - 6, 0], [12, X2, RWY2.z1 - 6, 0], [34, X2, RWY2.z0 + 10, 0, 1], [56, X2, RWY2.z0 - 1150, 120], [60, X2, RWY2.z0 - 1350, 140]] },
 ];
 function flightPose(k, t, o) {

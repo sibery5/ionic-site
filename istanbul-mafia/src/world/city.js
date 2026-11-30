@@ -25,6 +25,7 @@ import { buildAirport, buildMarina, buildVillas, paintAirport, paintVillas, ZONE
 import { buildHarbor, buildForest, paintLocations, LOCATION_PROP_DEFS, LOCATION_PROP_OPTS } from './locations.js';
 import { buildHighways } from './highways.js'; // [şehir] Ş1
 import { paintCityPlan, buildCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş4
+import { buildIstiklal } from './istiklal.js'; // [Ş4]
 import { LADDER_GAPS } from './sea_ladders.js'; // [deniz] rıhtım merdiveni hizasında korkuluk boşluğu
 
 export const PALETTE = BPAL;
@@ -215,7 +216,7 @@ export class City {
     for (const rd of this.map.roads) {
       const hw = rd.w / 2;
       const d = districtAt((rd.x0 + rd.x1) / 2, (rd.z0 + rd.z1) / 2);
-      const cob = !rd.bridge && rd.w < 16 && HISTORIC.has(d.id) && ((rd.x0 * 7 + rd.z0 * 3) % 5 + 5) % 5 < 2;
+      const cob = rd.ped || (!rd.bridge && rd.w < 16 && HISTORIC.has(d.id) && ((rd.x0 * 7 + rd.z0 * 3) % 5 + 5) % 5 < 2); // [Ş4] İstiklal taş döşeme
       paint.rect(Math.min(rd.x0, rd.x1) - hw, Math.min(rd.z0, rd.z1) - hw, Math.max(rd.x0, rd.x1) + hw, Math.max(rd.z0, rd.z1) + hw, cob ? COB : ASPH);
     }
     // kavşaklar her zaman asfalt
@@ -305,7 +306,7 @@ export class City {
     }
     for (const rd of this.map.roads) {
       const hw = rd.w / 2;
-      g.fillStyle = '#38393b';
+      g.fillStyle = rd.ped ? '#a39a88' : '#38393b'; // [Ş4] yaya caddesi
       g.fillRect(P(Math.min(rd.x0, rd.x1) - hw), P(Math.min(rd.z0, rd.z1) - hw), (Math.abs(rd.x1 - rd.x0) + rd.w) * ck, (Math.abs(rd.z1 - rd.z0) + rd.w) * ck);
       if (rd.w >= 16) { g.fillStyle = '#e8c34a'; if (rd.z0 === rd.z1) g.fillRect(P(Math.min(rd.x0, rd.x1)), P(rd.z0) - 1, Math.abs(rd.x1 - rd.x0) * ck, 2); else g.fillRect(P(rd.x0) - 1, P(Math.min(rd.z0, rd.z1)), 2, Math.abs(rd.z1 - rd.z0) * ck); }
     }
@@ -360,6 +361,7 @@ export class City {
     for (const n of this.near) n.update(cx, cz);
     if (this.grass) this.grass.userData.update(this.camPos);
     if (this.airport) this.airport.update(dt, t); // [şehir] Ş3: iniş/kalkış yapan uçaklar, yürüyen merdiven
+    if (this.istiklal && dt > 0) this.istiklal.update(dt, typeof window !== 'undefined' ? window.game : null); // [Ş4] tramvay, kalabalık
   }
   // İsteğe bağlı: ana döngü kamerayı doğrudan bildirebilir (yoksa zemin çiziminden yakalanır)
   updateCamera(cam) { this._extCam = cam; this.update(0, SHARED.uTime.value); }
@@ -432,6 +434,7 @@ export class City {
     buildForest(this);
     buildHighways(this); // [şehir] Ş1: E-5 viyadüğü, tüneller, yaya üst geçitleri
     buildCityPlan(this); // [şehir] Ş4: otogar, stadyum, sanayi sitesi, panolar
+    buildIstiklal(this); // [Ş4] İstiklal: tramvay, babalar, Tünel, dükkân cepheleri
     this.coast = buildCoast(this);
     buildSeats(this); // tüm banklar → oturma yerleri (city.seats)
     this.buildLightPools();

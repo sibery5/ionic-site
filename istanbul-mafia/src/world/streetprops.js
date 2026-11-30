@@ -6,6 +6,7 @@ import { RNG } from '../core/util.js';
 import { glowTexture, AD_COUNT, PROP_UV, grassPBR } from '../core/textures.js';
 import { isLand, SIDEWALK, BRIDGES, inBridge } from './map.js';
 import { propBlocked } from './highway_profile.js'; // [şehir] Ş1
+import { approachCeiling } from './approach.js'; // [Ş4] yaklaşma koridoru
 import { GeoBuilder, ChunkMerger } from './instancer.js';
 import { SHARED, pbrMaterial } from './shaders.js';
 
@@ -148,6 +149,9 @@ export const STREET_PROP_OPTS = {
 // [şehir] Ş1: viyadük/tünel/üst geçit ayak izindeki zemin eşyası, yerleşimden SONRA çıkarılır (rastgele sayı dizisi —
 // dolayısıyla şehrin geri kalanındaki her eşyanın yeri — aynı kalır): örnekler, çarpışma kutuları, ışıklar, haleler, teller, panolar.
 const STRIP_TAGS = new Set(['lamp', 'bin', 'bench', 'hydrant', 'scooter', 'busstop', 'busstopRoof', 'simit', 'phone', 'news', 'billboard', 'bollard', 'pole', 'trampole', 'kiosk']);
+// [Ş4] havalimanı yaklaşma koridoru: süzülüş hattına giren uzun eşya (lamba, direk, tramvay direği, pano) dikilmez
+const TALL_PROPS = new Set(['lampModern', 'lampClassic', 'trampole', 'pole', 'flagpole', 'billboard']);
+const apBlocked = (x, z) => approachCeiling(x, z) < 7.5;
 function stripBlocked(city, halos, wires) {
   // örnek (eşyanın dayanak noktası) karar verir; çarpışma kutuları yalnız çıkarılan örneğin kendi parçalarıysa gider
   const removed = [];
@@ -155,7 +159,8 @@ function stripBlocked(city, halos, wires) {
     const P = city.props[k]; if (!P || !P.items) continue;
     // durak ve pano rampa/tünel duvarının dibinde anlamsız (otobüs yanaşamaz): 2,5 m çevresi de yoklanır
     const wide = k === 'busstop' || k === 'billboard';
-    const blocked = (x, z) => propBlocked(x, z) || (wide && (propBlocked(x + 2.5, z) || propBlocked(x - 2.5, z) || propBlocked(x, z + 2.5) || propBlocked(x, z - 2.5)));
+    const tall = TALL_PROPS.has(k);
+    const blocked = (x, z) => propBlocked(x, z) || (tall && apBlocked(x, z)) || (wide && (propBlocked(x + 2.5, z) || propBlocked(x - 2.5, z) || propBlocked(x, z + 2.5) || propBlocked(x, z - 2.5)));
     P.items = P.items.filter((it) => { const out = it.e[13] < 1 && blocked(it.x, it.z); if (out) removed.push(it.x, it.z, k === 'busstop' ? 3.0 : k === 'billboard' ? 1.0 : 0.6); return !out; });
   }
   const cols = city.physics.city, gone = new Set(), q = [];
@@ -165,9 +170,9 @@ function stripBlocked(city, halos, wires) {
     q.length = 0;
   }
   for (const b of gone) cols.remove(b);
-  city.lightSources = city.lightSources.filter((L) => !propBlocked(L.x, L.z));
+  city.lightSources = city.lightSources.filter((L) => !propBlocked(L.x, L.z) && !(L.y > 3 && apBlocked(L.x, L.z)));
   const keep = (arr, n, ok) => { const out = []; for (let i = 0; i < arr.length; i += n) if (ok(i)) for (let j = 0; j < n; j++) out.push(arr[i + j]); arr.length = 0; arr.push(...out); };
-  keep(halos, 3, (i) => !propBlocked(halos[i], halos[i + 2]));
+  keep(halos, 3, (i) => !propBlocked(halos[i], halos[i + 2]) && !apBlocked(halos[i], halos[i + 2]));
   keep(wires, 6, (i) => !propBlocked(wires[i], wires[i + 2]) && !propBlocked(wires[i + 3], wires[i + 5]));
   if (city.ads && city.ads.buckets) for (const b of city.ads.buckets.values()) {
     const idx = []; b.m.forEach((e, i) => { if (!(e[13] < 12 && propBlocked(e[12], e[14]))) idx.push(i); });
@@ -341,6 +346,7 @@ function buildMarkings(city) {
   const W = new THREE.Color(0xf2f2ea), Y = new THREE.Color(0xe8b830);
   const mk = city.mark.bind(city);
   for (const rd of map.roads) {
+    if (rd.ped) continue; // [Ş4] yaya caddesinde şerit çizgisi yok
     const horiz = rd.z0 === rd.z1;
     const len = horiz ? Math.abs(rd.x1 - rd.x0) : Math.abs(rd.z1 - rd.z0);
     const hw = rd.w / 2, s = horiz ? Math.min(rd.x0, rd.x1) : Math.min(rd.z0, rd.z1);

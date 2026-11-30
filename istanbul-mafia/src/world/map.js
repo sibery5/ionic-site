@@ -3,6 +3,7 @@
 import { RNG, clamp } from '../core/util.js';
 import { E5, HW_W } from './highway_profile.js'; // [şehir] Ş1
 import { applyLandmarkPlots } from './landmarks/plots.js'; // [T] simge arsaları
+import { approachCeilingRect } from './approach.js'; // [Ş4] yaklaşma koridoru
 
 export const WORLD_MIN = -1000;
 export const WORLD_MAX = 1000;
@@ -43,6 +44,8 @@ export const AIRPORT = {
   helipads: [{ x: 835, z: -440 }, { x: 870, z: -440 }],
   hangars: [], shop: { x: 830, z: -505 }, planeSpawns: [], heliSpawns: [], terminal: null,
 };
+// [Ş4] İstiklal Caddesi (yaya): x ekseni, Taksim (kuzey, z0) → Tünel (güney, z1). CityMap kurulurken doğrulanır/doldurulur.
+export const ISTIKLAL = { name: 'İstiklal Caddesi', x: -223, z0: -287, z1: -32, w: 11, cross: [], faces: [], ok: false };
 // Marina (Avrupa yakası, Boğaz kıyısı): iskeleler suyun üstünde, yürünebilir.
 export const MARINA = {
   name: 'Bebek Marina', x0: 200, x1: 262, z0: -700, z1: -560,
@@ -242,12 +245,59 @@ export class CityMap {
     // Boğaz köprüsü bağlantısı
     const a = this.nodeMap.get(`190,-450`), b = this.nodeMap.get(`435,-450`);
     if (a && b) { this.addEdge(a, b, 18); this.roads.push({ x0: 190, z0: -450, x1: 435, z1: -450, w: 18, bridge: true }); }
+    this.makeIstiklal(); // [Ş4] İstiklal yaya caddesi: araç grafiğinden çıkar
     // bağlantısız düğümleri temizle
     this.nodes = this.nodes.filter((n) => n.edges.length > 0);
     this.nodes.forEach((n, i) => (n.id = i));
     this.buildHighwayGraph(); // [şehir] Ş1: rastgele sayı dizisine dokunmaz (bina/görev yerleri aynı kalır)
     this.buildBlocks();
     this.assignSpecials();
+    this.clearApproach(); // [Ş4] havalimanı yaklaşma koridoru
+    this.shapeIstiklal(); // [Ş4] İstiklal cepheleri
+  }
+
+  // [Ş4] İstiklal Caddesi: Taksim bloğunun doğu sokağı (x ≈ −223), Taksim'den Tünel'e (z −287 … −32). Kenarlar araç
+  // grafiğinden çıkar (trafik, polis, A* girmez); yol kaydı 'ped' işaretlenir (taş döşeme, şerit çizgisi yok).
+  // Yayalar için ayrıca istiklal.js kalabalık yürütür (kaldırım doğma noktaları kenar listesinden geldiği için).
+  makeIstiklal() {
+    const I = ISTIKLAL, near = (v, t) => Math.abs(v - t) < 1;
+    const xs = this.side[0].xs.find((x) => near(x, I.x)); if (xs === undefined) return;
+    I.x = xs;
+    const drop = new Set();
+    for (const e of this.edges) if (near(e.a.x, xs) && near(e.b.x, xs) && Math.min(e.a.z, e.b.z) >= I.z0 - 1 && Math.max(e.a.z, e.b.z) <= I.z1 + 1) { drop.add(e); I.w = e.width; }
+    if (drop.size) { I.z0 = Math.min(...[...drop].map((e) => Math.min(e.a.z, e.b.z))); I.z1 = Math.max(...[...drop].map((e) => Math.max(e.a.z, e.b.z))); }
+    for (const e of drop) { e.a.edges.splice(e.a.edges.indexOf(e), 1); e.b.edges.splice(e.b.edges.indexOf(e), 1); }
+    this.edges = this.edges.filter((e) => !drop.has(e)); this.edges.forEach((e, i) => { e.id = i; });
+    for (const rd of this.roads) if (near(rd.x0, xs) && near(rd.x1, xs) && Math.min(rd.z0, rd.z1) >= I.z0 - 1 && Math.max(rd.z0, rd.z1) <= I.z1 + 1) rd.ped = true;
+    I.cross = this.side[0].zs.filter((z) => z > I.z0 + 1 && z < I.z1 - 1);
+    I.ok = drop.size > 0;
+  }
+  // [Ş4] İstiklal cepheleri: caddeye bakan yapılar 4–6 katlı tarihî cephe (taş/sıva), düz çatı
+  shapeIstiklal() {
+    const I = ISTIKLAL; if (!I.ok) return;
+    const ew = I.x - I.w / 2 - SIDEWALK, ee = I.x + I.w / 2 + SIDEWALK; I.faces = [];
+    for (const b of this.buildings) {
+      if (b.z1 < I.z0 || b.z0 > I.z1 || b.tower) continue;
+      const side = Math.abs(b.x1 - ew) < 2.5 ? -1 : Math.abs(b.x0 - ee) < 2.5 ? 1 : 0;
+      if (!side) continue;
+      if (b.type === 'apartment') {
+        const k = (b.id * 2654435761) >>> 0;
+        b.floors = 4 + (k % 3); b.h = b.floors * 3.2 + 0.6; b.style = k % 5 < 2 ? 'brick' : 'plaster';
+        if (b.roof === 'pyramid' && k % 2) b.roof = 'flat';
+      }
+      I.faces.push({ b, side, x: side < 0 ? b.x1 : b.x0 });
+    }
+  }
+
+  // [Ş4] Yaklaşma koridorundaki binalar süzülüş hattının altına iner (rastgele sayı kullanmaz; diğer yerleşim aynı kalır).
+  clearApproach() {
+    this.approachCapped = 0;
+    for (const b of this.buildings) {
+      const lim = approachCeilingRect(b.x0, b.z0, b.x1, b.z1);
+      if (b.h + (b.roof === 'flat' ? 1.2 : 2) <= lim) continue; // çatı eşyası (çanak, piramit çatı) payı
+      b.floors = Math.max(1, Math.min(b.floors, Math.floor((lim - 1.8) / 3.2))); b.h = b.floors * 3.2 + 0.6; b.roof = 'flat';
+      this.approachCapped++;
+    }
   }
 
   // [şehir] Ş1 — E-5 viyadüğünü yol grafiğine bağlar. Tabliye düğümleri `nodes` listesine girmez (nearestNode, ışık,
