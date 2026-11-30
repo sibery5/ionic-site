@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ashlarPBR } from '../../core/textures.js';
 import { ISLAND, WATER_Y } from '../map.js';
+import { landmarkDoors } from '../landmarks.js'; // [SON] kule kapısı -> iç mekân
 import { M, SM, MM, LEAD, WIN, GOLD, LAMP, add, archGeo, place, uvS, uvFlood, mergeByMaterial } from './common.js';
 
 const TAU = Math.PI * 2;
@@ -69,6 +70,8 @@ export function buildKizKulesi(group, cols) {
     for (const y of [6.2, 10.8]) place(g, tw, win, tx + Math.cos(a) * (s / 2 + 0.04), y, tz + Math.sin(a) * (s / 2 + 0.04), a);
   }
   place(g, archGeo(1.6, 2.6, 0.2), M('mdoor', { color: 0x3a2412, roughness: 0.7 }), tx + s / 2 + 0.08, 0, tz, 0);
+  // [SON] kapı kaydı (yalnız oyunda: atölye kapı listesini kullanmaz). Doğu yüzü, rıhtım üstünde; iç mekân landmark_interiors.kizKulesi
+  if (!landmarkDoors.some((d) => d.type === 'maiden_tower')) landmarkDoors.push({ x: tx + s / 2 + 1.4, z: tz, type: 'maiden_tower', name: 'Kız Kulesi' });
   // sekizgen kat (14.4–18.6)
   const oc = new THREE.CylinderGeometry(2.9, 3.1, 4.2, 8); uvS(oc, (TAU * 3.1) / 2.2, 4.2 / 2.2);
   add(g, oc, stone, tx, 16.5, tz);

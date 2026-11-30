@@ -187,3 +187,73 @@ export function galata(I, ctx) {
   ctx.interact.push({ x: 0, z: -1, r: 1.8, label: 'Asansör: Seyir terasına çık (₺50)', action: () => g.goGalataTop() });
   ctx.peaceful = true;
 }
+
+// ---------------- [SON] Kız Kulesi: kule giriş salonu ----------------
+// Kare taş gövdenin içi (7,4 m): dört yanda denize bakan kemerli pencereler (deniz mavisi gün ışığı), ortada eski fener
+// merceği sergisi (kademeli cam halkalar, pirinç çerçeve, içte sıcak lamba), cam vitrinde tekne maketi, kuzey köşede ahşap
+// döner merdiven (tavandaki kapağa), güneyde küçük kafe tezgâhı ve iki yuvarlak masa. Zemin mermer karo, dokuma kilim.
+export function kizKulesi(I, ctx) {
+  const g = I.game, W = 7.4, H = 5.2;
+  ctx.noWindows = true;
+  const fm = new THREE.MeshStandardMaterial({ map: marbleTexture(), roughness: 0.5 });
+  if (fm.map) { fm.map = fm.map.clone(); fm.map.wrapS = fm.map.wrapT = THREE.RepeatWrapping; fm.map.repeat.set(2, 2); fm.map.needsUpdate = true; }
+  I.room(ctx, W, W, H, fm, ST(), 0x9a8a70);
+  const wood = S(0x5a3a22, 0.85), brass = S(0xb8923a, 0.35, 0.85), dark = S(0x2a1a10, 0.8);
+  // tavan kirişleri
+  for (let i = -1; i <= 1; i++) mesh(ctx, new THREE.BoxGeometry(W, 0.3, 0.3), wood, 0, H - 0.15, i * 2.2);
+  // denize bakan kemerli pencereler (doğu kapı duvarı hariç üç duvar + kapı duvarında iki küçük): mavi gün ışığı, taş söve
+  const sea = S(0x9cc8e0, 1, 0, 1.3), sill = S(0xc8bca4, 0.9);
+  const wins = [[0, -W / 2 + 0.02, 0], [-W / 2 + 0.02, -1.4, Math.PI / 2], [-W / 2 + 0.02, 1.6, Math.PI / 2], [W / 2 - 0.02, -1.4, -Math.PI / 2], [W / 2 - 0.02, 1.6, -Math.PI / 2]];
+  for (const [x, z, ry] of wins) {
+    for (const gg of arch(0.9, 1.9, 0.02)) mesh(ctx, gg, sea, x, 1.3, z, ry);
+    // taş söve: camın arkasında biraz daha büyük kemer (duvara gömülü), önünde denizlik
+    for (const gg of arch(1.2, 2.15, 0.02)) mesh(ctx, gg, sill, x - Math.sin(ry) * 0.01, 1.18, z - Math.cos(ry) * 0.01, ry);
+    mesh(ctx, new THREE.BoxGeometry(1.3, 0.08, 0.3), sill, x + Math.sin(ry) * 0.12, 1.24, z + Math.cos(ry) * 0.12, ry);
+  }
+  // kilim
+  const rug = new THREE.MeshStandardMaterial({ map: carpetTexture(0), roughness: 1 });
+  mesh(ctx, new THREE.BoxGeometry(3.2, 0.015, 2.2), rug, 0, 0.008, 0.4);
+  // fener merceği sergisi: kaide + kademeli cam halkalar + pirinç çember + içte lamba
+  I.box(ctx, 1.3, 0.8, 1.3, 0, 0, -0.6, ST());
+  const glass = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45, emissive: 0xfff0c0, emissiveIntensity: 0.15 });
+  for (let k = 0; k < 6; k++) {
+    const y = 0.95 + k * 0.17, r = 0.42 - Math.abs(k - 2.5) * 0.06;
+    mesh(ctx, new THREE.TorusGeometry(r, 0.06, 6, 20).rotateX(Math.PI / 2), glass, 0, y, -0.6);
+    mesh(ctx, new THREE.TorusGeometry(r + 0.06, 0.012, 4, 20).rotateX(Math.PI / 2), brass, 0, y + 0.07, -0.6);
+  }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; mesh(ctx, new THREE.CylinderGeometry(0.02, 0.02, 1.05, 5), brass, Math.cos(a) * 0.48, 1.33, -0.6 + Math.sin(a) * 0.48); }
+  mesh(ctx, new THREE.SphereGeometry(0.16, 12, 8), S(0xffe0a0, 1, 0, 2.2), 0, 1.38, -0.6);
+  mesh(ctx, new THREE.ConeGeometry(0.5, 0.35, 12), brass, 0, 2.05, -0.6);
+  I.light(ctx, 0, 2.6, -0.6, 0xffe2b0, 6, 9);
+  // tekne maketi (cam vitrin): ahşap gövde, direk, yelken
+  I.box(ctx, 1.4, 0.9, 0.6, 2.4, 0, -2.9, dark);
+  mesh(ctx, new THREE.BoxGeometry(1.3, 0.6, 0.55), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.22, roughness: 0.1 }), 2.4, 1.2, -2.9);
+  mesh(ctx, new THREE.CylinderGeometry(0.1, 0.06, 0.8, 8).rotateZ(Math.PI / 2).scale(1, 1, 1.6), S(0x7a4a26, 0.7), 2.4, 1.0, -2.9);
+  mesh(ctx, new THREE.CylinderGeometry(0.012, 0.012, 0.42, 4), wood, 2.4, 1.24, -2.9);
+  mesh(ctx, new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshStandardMaterial({ color: 0xf2ead8, side: THREE.DoubleSide }), 2.4, 1.28, -2.9, Math.PI / 2);
+  // ahşap döner merdiven (kuzeybatı köşesi) — basamaklar çarpışmalı, tavanda kapak
+  I.box(ctx, 0.16, H, 0.16, -2.6, 0, -2.6, wood);
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.62, x = -2.6 + Math.cos(a) * 0.55, z = -2.6 + Math.sin(a) * 0.55;
+    I.box(ctx, 0.9, 0.06, 0.38, x, 0.25 + i * 0.45, z, wood, i < 3, -a);
+  }
+  mesh(ctx, new THREE.BoxGeometry(1.3, 0.05, 1.3), dark, -2.6, H - 0.03, -2.6);
+  // kafe: tezgâh + semaver + iki yuvarlak masa ve sandalyeler
+  I.box(ctx, 2.2, 1.0, 0.6, -2.0, 0, 2.6, wood);
+  mesh(ctx, new THREE.BoxGeometry(2.3, 0.05, 0.7), S(0xe0d8c8, 0.3), -2.0, 1.02, 2.6);
+  mesh(ctx, new THREE.CylinderGeometry(0.14, 0.18, 0.45, 10), brass, -2.6, 1.27, 2.6);
+  for (const [x, z] of [[1.9, 1.2], [2.0, 2.8]]) {
+    ctx.cols.add(x - 0.38, z - 0.38, x + 0.38, z + 0.38, 0, 0.76, 'furn');
+    mesh(ctx, new THREE.CylinderGeometry(0.38, 0.38, 0.04, 16), S(0xe8e0d0, 0.4), x, 0.74, z);
+    mesh(ctx, new THREE.CylinderGeometry(0.04, 0.05, 0.72, 6), dark, x, 0.36, z);
+    for (const s of [-1, 1]) { I.box(ctx, 0.4, 0.45, 0.4, x + s * 0.62, 0, z, wood); mesh(ctx, new THREE.BoxGeometry(0.4, 0.45, 0.05), wood, x + s * 0.62 + s * 0.18, 0.67, z, Math.PI / 2); }
+  }
+  // tabela (kurgusal) ve duvar meşaleleri
+  I.sign(ctx, 'KIZ KULESİ', 0, 3.3, -W / 2 + 0.03, 0, '#1d3d6e', '#f5e6c0', 2.4);
+  for (const [x, z, ry] of [[-W / 2 + 0.1, -0.1, Math.PI / 2], [W / 2 - 0.1, -0.1, -Math.PI / 2]]) mesh(ctx, new THREE.BoxGeometry(0.12, 0.3, 0.12), brass, x, 2.4, z, ry);
+  I.light(ctx, -2.2, 3.4, 2.0, 0xffd8a0, 5, 8);
+  I.npc(ctx, 'shopkeeper', -2.0, 3.25, Math.PI, { name: 'Görevli' });
+  ctx.interact.push({ x: -2.0, z: 1.9, r: 1.5, label: 'Kafe: çay, kahve, tatlı', action: () => g.cityLife.openGrocery('kafe') });
+  ctx.peaceful = true;
+  return { x: 0, z: W / 2 - 1.2 };
+}
