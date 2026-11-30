@@ -61,6 +61,10 @@ export const AIRPORT = {
   hangars: [], shop: { x: 830, z: -505 }, planeSpawns: [], heliSpawns: [], terminal: null,
 };
 // [Ş4] İstiklal Caddesi (yaya): x ekseni, Taksim (kuzey, z0) → Tünel (güney, z1). CityMap kurulurken doğrulanır/doldurulur.
+// [YK] Merdivenli sokaklar (yokuş alanında, ground.js): kıyıdan yukarı çıkan iki ara sokak yalnız yaya (araç grafiğinde yok,
+// iki ucunda baba sırası). { name, x, x0, x1, z0, z1 } — CityMap kurulurken doldurulur.
+export const STAIRS = [];
+const STAIR_DEF = [{ name: 'Kamondo Yokuşu', x: -29, z0: -32, z1: 60 }, { name: 'Cihangir Merdivenleri', x: 60, z0: -32, z1: 60 }];
 export const ISTIKLAL = { name: 'İstiklal Caddesi', x: -223, z0: -287, z1: -32, w: 11, cross: [], faces: [], ok: false };
 // Marina (Avrupa yakası, Boğaz kıyısı): iskeleler suyun üstünde, yürünebilir.
 export const MARINA = {
@@ -263,6 +267,7 @@ export class CityMap {
     const a = this.nodeMap.get(`190,-450`), b = this.nodeMap.get(`435,-450`);
     if (a && b) { this.addEdge(a, b, 18); this.roads.push({ x0: 190, z0: -450, x1: 435, z1: -450, w: 18, bridge: true }); }
     this.makeIstiklal(); // [Ş4] İstiklal yaya caddesi: araç grafiğinden çıkar
+    this.makeStairs(); // [YK] merdivenli sokaklar: araç grafiğinden çıkar
     // bağlantısız düğümleri temizle
     this.nodes = this.nodes.filter((n) => n.edges.length > 0);
     this.nodes.forEach((n, i) => (n.id = i));
@@ -290,6 +295,25 @@ export class CityMap {
     for (const rd of this.roads) if (near(rd.x0, xs) && near(rd.x1, xs) && Math.min(rd.z0, rd.z1) >= I.z0 - 1 && Math.max(rd.z0, rd.z1) <= I.z1 + 1) rd.ped = true;
     I.cross = this.side[0].zs.filter((z) => z > I.z0 + 1 && z < I.z1 - 1);
     I.ok = drop.size > 0;
+  }
+  // [YK] Merdivenli sokak: kıyı yolundan (z = 60) yokuş yukarı ilk ara sokağa kadar. Kenar araç grafiğinden çıkar, yol kaydı
+  // 'ped' + 'stairs' (taş döşeme, şerit yok). Basamak kotu ground.js'te; görüntü, babalar ve çarpışma yokus.js'te.
+  makeStairs() {
+    STAIRS.length = 0;
+    const near = (v, t, d = 3) => Math.abs(v - t) < d;
+    for (const S of STAIR_DEF) {
+      const xs = this.side[0].xs.find((x) => near(x, S.x)); if (xs === undefined) continue;
+      const zs = this.side[0].zs, za = zs.find((z) => near(z, S.z0)), zb = zs.find((z) => near(z, S.z1));
+      if (za === undefined || zb === undefined) continue;
+      const e = this.edges.find((e) => near(e.a.x, xs, 0.5) && near(e.b.x, xs, 0.5) && Math.min(e.a.z, e.b.z) === za && Math.max(e.a.z, e.b.z) === zb);
+      if (!e) continue;
+      e.a.edges.splice(e.a.edges.indexOf(e), 1); e.b.edges.splice(e.b.edges.indexOf(e), 1);
+      this.edges = this.edges.filter((x) => x !== e); this.edges.forEach((x, i) => { x.id = i; });
+      for (const rd of this.roads) if (near(rd.x0, xs, 0.5) && near(rd.x1, xs, 0.5) && Math.min(rd.z0, rd.z1) === za && Math.max(rd.z0, rd.z1) === zb) { rd.ped = true; rd.stairs = true; }
+      const hw = e.width / 2, wa = this.roadWidth('z', za) / 2, wb = this.roadWidth('z', zb) / 2;
+      // basamaklar kavşakların dışında: üst sokağın kenarından kıyı yolunun kenarına
+      STAIRS.push({ name: S.name, x: xs, x0: xs - hw, x1: xs + hw, z0: za + wa, z1: zb - wb, w: e.width });
+    }
   }
   // [Ş4] Silüet: Levent/Maslak'ın en yüksek üç kulesi imza kule olur (kurgusal ad, tepe ve iğne), Anadolu yakasında
   // Ataşehir finans kuleleri (Üsküdar doğusu, x ≈ 743 blokları): geniş parseller cam kule, dar olanlar orta katlı.

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROP_UV, propAtlas } from '../core/textures.js';
+import { YK, liftAt } from './ground.js'; // [YK] yokuşta kurulum anında kaldırma
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -58,7 +59,11 @@ export class NearInstancer {
     this.far = far; // true: yarıçapın DIŞINDAKİ örnekler (uzak LOD)
     this.items = []; this.last = null;
   }
-  add(matrix, color) { this.items.push({ e: matrix.elements.slice(), c: color ? [color.r, color.g, color.b] : null, x: matrix.elements[12], z: matrix.elements[14] }); }
+  add(matrix, color) {
+    const e = matrix.elements.slice();
+    if (YK.active) e[13] += liftAt(e[12], e[14]); // [YK]
+    this.items.push({ e, c: color ? [color.r, color.g, color.b] : null, x: e[12], z: e[14] });
+  }
   addTRS(x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, color) {
     _q.setFromAxisAngle(_v.set(0, 1, 0), ry);
     _m.compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz));
@@ -126,7 +131,9 @@ export class ChunkInstancer {
     const k = chunkKey(matrix.elements[12], matrix.elements[14], this.chunk);
     let b = this.buckets.get(k);
     if (!b) { b = { m: [], c: [], a: {} }; for (const n in this.attrs) b.a[n] = []; this.buckets.set(k, b); }
-    b.m.push(matrix.elements.slice()); b.c.push(color ? color.clone() : null);
+    const e = matrix.elements.slice();
+    if (YK.active) e[13] += liftAt(e[12], e[14]); // [YK]
+    b.m.push(e); b.c.push(color ? color.clone() : null);
     for (const n in this.attrs) b.a[n].push(attrVals[n]);
   }
   finalize(parent) {
@@ -154,7 +161,11 @@ export class ChunkInstancer {
 // Birleşik geometri parçaları (chunk başına bir mesh)
 export class ChunkMerger {
   constructor(chunk = CHUNK) { this.chunk = chunk; this.buckets = new Map(); }
-  add(geo, x, z) { const k = chunkKey(x, z, this.chunk); if (!this.buckets.has(k)) this.buckets.set(k, []); this.buckets.get(k).push(geo); }
+  // [YK] yokuşta parça, verilen (x, z) noktasının (bina merkezi / eşya yeri) kotuna taşınır; zemine serilen geometri
+  // (kaldırım, bordür) önceden serilip userData.ykDone ile işaretlenir.
+  add(geo, x, z) {
+    if (YK.active && !geo.userData.ykDone) { const L = liftAt(x, z); if (L) geo.translate(0, L, 0); }
+    const k = chunkKey(x, z, this.chunk); if (!this.buckets.has(k)) this.buckets.set(k, []); this.buckets.get(k).push(geo); }
   finalize(parent, mat, { shadow = false, receive = true } = {}) {
     const out = [];
     for (const list of this.buckets.values()) {

@@ -4,7 +4,8 @@
 // Kırılabilir küçük eşyalar (çöp kovası, baba, levha...) `b.brk` taşır: araç çarpınca enkaza dönüşür.
 import { isLand, WATER_Y, poolAt } from './map.js';
 import { NavGrid } from './navgrid.js';
-import { terrainHeight, terrainRay } from './terrain.js';
+import { terrainRay } from './terrain.js';
+import { terrainY, hillRay, inHill, hillH, YK, liftAt } from './ground.js'; // [YK] yokuş
 
 const CELL = 16;
 export const SHAPE_AABB = 0, SHAPE_OBB = 1, SHAPE_CIRCLE = 2;
@@ -22,6 +23,18 @@ export class Colliders {
   clear() { this.boxes = []; this.grid.clear(); this.version++; if (this.nav) this.nav.reset(); }
   key(cx, cz) { return cx * 73856093 ^ cz * 19349663; }
   _insert(b) {
+    // [YK] şehir kurulurken yokuştaki kutu yerel zemine/bina tabanına kalkar; zemine basan kutu en alçak zemine iner
+    // (yokuş aşağı tarafta altından geçilmesin). Kaldırım tablası kutusu ('curb') yokuşta yok: tabla kotunu ground.js verir.
+    if (YK.active && this.isCity && inHill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 2)) {
+      if (b.tag === 'curb') return b;
+      const L = liftAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+      if (L !== 0 || YK.constLift === null) {
+        let lo = L;
+        if (b.y0 <= 0.01 && YK.constLift === null) for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) lo = Math.min(lo, hillH(x, z));
+        b.yk = L; b.gy = L;
+        b.y0 = b.y0 <= 0.01 ? Math.min(b.y0 + L, lo - 0.2) : b.y0 + L; b.y1 += L;
+      }
+    }
     b.owner = this;
     this.boxes.push(b);
     const cx0 = Math.floor(b.x0 / CELL), cx1 = Math.floor(b.x1 / CELL);
@@ -76,7 +89,7 @@ export class Colliders {
   }
   // Kırılabilir işaretle: inst (NearInstancer) + örnek konumu → enkaz yöneticisi görseli gizleyip savurur
   breakable(b, kind, mass, inst, x, y, z, rot, sx = 1, sy = 1, sz = 1) {
-    b.brk = { kind, mass, inst, x, y, z, rot, sx, sy, sz };
+    b.brk = { kind, mass, inst, x, y: y + (b.yk || 0), z, rot, sx, sy, sz }; // [YK] yokuşta kalkmış eşya
     return b;
   }
   remove(b) {
@@ -240,8 +253,8 @@ export class Physics {
   // Zemin yüksekliği (kara 0, su yüzeyi)
   groundAt(x, z) {
     if (this.interiorMode) return 0;
-    // dağ arazisi (yükseklik alanı)
-    if (x > 900) { const th = terrainHeight(x, z); if (th !== null) return th; }
+    // dağ arazisi ve yokuş (ground.js tek kaynak)
+    if (x > 900 || inHill(x, z)) { const th = terrainY(x, z); if (th !== null) return th; }
     return isLand(x, z) ? 0 : WATER_Y - 4;
   }
   inWater(x, z) { return !this.interiorMode && (!isLand(x, z) || !!poolAt(x, z)); } // [villa] havuz da su sayılır
@@ -311,6 +324,11 @@ export class Physics {
     // dağ arazisi: ışın yükseklik alanından geçiyorsa yürü
     if (!this.interiorMode && (ox > 900 || ox + dx * best > 900)) {
       const tt = terrainRay(ox, oy, oz, dx, dy, dz, best);
+      if (tt >= 0 && tt < best) { best = tt; nx = 0; ny = 1; nz = 0; found = 'ground'; }
+    }
+    // [YK] yokuş: ışın yamaçtan geçiyorsa yürü (y = 0 düzlemi yamacın altında kalır)
+    if (!this.interiorMode) {
+      const tt = hillRay(ox, oy, oz, dx, dy, dz, best);
       if (tt >= 0 && tt < best) { best = tt; nx = 0; ny = 1; nz = 0; found = 'ground'; }
     }
     if (this.interiorMode && dy > 1e-4) {
