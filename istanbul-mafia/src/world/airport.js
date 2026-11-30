@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GeoBuilder } from './instancer.js';
 import { makeCanvas } from '../core/textures.js';
 import { AIRPORT as AP } from './map.js';
+import { SHAPE_OBB } from './physics.js'; // [Ş4] hareket eden uçak kutuları
 
 // ---- yerleşim sabitleri ----
 export const TERM = { x0: 826, x1: 858, z0: -800, z1: -620, h: 13, mez: 6.0, mezX: 845 };
@@ -287,7 +288,7 @@ export function buildAirportWorld(city) {
   const sg = mergeGeometries(plates, false); sg.computeBoundingSphere();
   city.group.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.6, emissive: 0xffffff, emissiveMap: atlas(), emissiveIntensity: 0.3, side: THREE.DoubleSide })));
   // iniş / kalkış yapan uçaklar (dekor, betikli yol): pist 1 inişten sonra yeniden kalkış (dokun-kalk), pist 2 kalkış
-  const flyers = [0, 1].map((k) => { const m = new THREE.Mesh(plane, city.propsMat); m.castShadow = city.quality !== 'low'; m.frustumCulled = false; city.group.add(m); return { m, k, t: 0 }; });
+  const flyers = [0, 1].map((k) => { const m = new THREE.Mesh(plane, city.propsMat); m.castShadow = city.quality !== 'low'; m.frustumCulled = false; city.group.add(m); return { m, k, t: 0, rate: 1, wait: 0, cols: flyerColliders(cols, k) }; });
   city.airport = { flyers, update: airportUpdate, tris: (geo.attributes.position.count + pg.attributes.position.count) / 3, parked: parked.length };
   plane.computeBoundingSphere();
   return city.airport;
@@ -313,14 +314,63 @@ function flightPose(k, t, o) {
   o.pitch = hl > 0.5 ? Math.atan2(b[3] - a[3], hl) : 0;
   return o;
 }
+// [Ş4] Hareket eden uçakların çarpışması: gövde ve kanat için birer döndürülmüş kutu. Kutular fizik ızgarasına bir kez,
+// uçuş yolunun tamamını kapsayan sınırla girer (her karede sil/ekle yok: 30 bin kutuluk listede indexOf + navgrid
+// geçersizleme pahalı); her karede yalnız şekil alanları uçağın pozuna yazılır. Ağ görünmezken kutu yerin altına iner.
+const FLY_PARTS = [[0, 28, 3.2, 0.9, 4.3], [-1.0, 3.6, 26, 1.6, 2.4]]; // [yerel z kayması, boy (uçak ekseni), en, y0, y1] — park edenlerle aynı
+function flyerColliders(cols, k) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const q of PATHS[k].pts) { x0 = Math.min(x0, q[1]); x1 = Math.max(x1, q[1]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }
+  return FLY_PARTS.map((fp) => {
+    const b = { shape: SHAPE_OBB, x0: x0 - 16, z0: z0 - 16, x1: x1 + 16, z1: z1 + 16, y0: -100, y1: -99, tag: 'airliner', s: 0, rs: 0, cx: 0, cz: 0, hx: 1, hz: 1, ca: 1, sa: 0, noClimb: true, moving: true, fp };
+    cols._insert(b); return b;
+  });
+}
+function placeColliders(f, p) {
+  const c = Math.cos(p.heading), s = Math.sin(p.heading), ac = Math.abs(c), as = Math.abs(s);
+  for (const b of f.cols) {
+    const [oz, len, wid, y0, y1] = b.fp;
+    // rotation.y = heading: yerel +Z (burun) dünyada (sin h, cos h); OBB yerel X = en, Z = boy
+    b.cx = p.x + s * oz; b.cz = p.z + c * oz; b.ca = c; b.sa = s; b.hx = wid / 2; b.hz = len / 2;
+    const bw = (wid * ac + len * as) / 2, bd = (wid * as + len * ac) / 2;
+    b.x0 = b.cx - bw; b.x1 = b.cx + bw; b.z0 = b.cz - bd; b.z1 = b.cz + bd;
+    if (p.vis) { b.y0 = p.y + y0; b.y1 = p.y + y1 + Math.abs(Math.sin(p.pitch)) * len / 2; } else { b.y0 = -100; b.y1 = -99; }
+  }
+}
+// Yerdeki uçak önündeki oyuncu, araç ya da yaya için yavaşlayıp durur, yol açılınca devam eder (zaman ölçeği üstel yumuşatılır).
+// Havadaki (süzülüş, tırmanış) uçak duramaz; kalkış koşusu başlamadan beklenir.
+const _fwd = { x: 0, z: 0 };
+function blockedAhead(p, g) {
+  if (!p.vis || p.y > 0.5 || !g) return false;
+  _fwd.x = Math.sin(p.heading); _fwd.z = Math.cos(p.heading);
+  const test = (o, y) => {
+    if (!o || y > p.y + 7) return false;
+    const dx = o.x - p.x, dz = o.z - p.z, ah = dx * _fwd.x + dz * _fwd.z, lat = Math.abs(dx * _fwd.z - dz * _fwd.x);
+    return ah > 4 && ah < 55 && lat < 15;
+  };
+  const pl = g.player;
+  if (pl && !pl.vehicle && test(pl.pos, pl.pos.y)) return true;
+  const vl = g.vehicles && g.vehicles.list;
+  if (vl) for (let i = 0; i < vl.length; i++) { const v = vl[i]; if (!v.destroyed && test(v.pos, v.pos.y)) return true; }
+  const nl = g.npcs && g.npcs.list;
+  if (nl) for (let i = 0; i < nl.length; i++) { const n = nl[i]; if (!n.dead && !n.vehicle && test(n.pos, n.pos.y)) return true; }
+  return false;
+}
 const _pose = { x: 0, y: 0, z: 0, pitch: 0, heading: Math.PI, vis: true };
 function airportUpdate(dt, t) {
+  const g = typeof window !== 'undefined' ? window.game : null;
   for (const f of this.flyers) {
-    const p = flightPose(f.k, t + f.t, _pose);
+    let p = flightPose(f.k, t + f.t, _pose);
+    const block = blockedAhead(p, g);
+    f.rate += ((block ? 0 : 1) - f.rate) * (1 - Math.exp(-(block ? 2.2 : 0.8) * dt));
+    if (f.rate < 0.02 && block) f.rate = 0;
+    if (f.rate < 0.999) { f.t -= (1 - f.rate) * dt; p = flightPose(f.k, t + f.t, _pose); }
+    f.wait = block ? f.wait + dt : 0;
     f.m.visible = p.vis; f.m.position.set(p.x, p.y, p.z); f.m.rotation.set(-p.pitch, p.heading, 0, 'YXZ');
+    placeColliders(f, p);
   }
   // yürüyen merdiven: üstünde duran oyuncu yukarı (doğuya) taşınır
-  const g = typeof window !== 'undefined' ? window.game : null, pl = g && g.player;
+  const pl = g && g.player;
   if (pl && !pl.vehicle && AP.escalators) for (const e of AP.escalators) {
     if (pl.pos.x > e.x0 && pl.pos.x < e.x1 && pl.pos.z > e.z0 && pl.pos.z < e.z1) { pl.pos.x = Math.min(e.x1 + 0.3, pl.pos.x + e.speed * dt); break; }
   }
