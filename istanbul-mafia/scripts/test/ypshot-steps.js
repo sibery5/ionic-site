@@ -58,9 +58,9 @@ module.exports = async (p, out) => {
       // 0: dağ yolundan zirveye · 1: şehirden dağa (uzak) · 2: zirveden doğuya, katmanlı sırtlara · gün batımı: 1 numaralı açı
       const T = window.__terrain, M = T.MOUNTAIN, s = M.summit, k = kind === 'gunbatimi' ? 1 : +(a1 || 0), th = (x, z) => T.terrainHeight(x, z) ?? 0;
       let cx, cz, cy, tx, ty, tz;
-      if (k === 0) { const a = M.road[Math.floor(M.road.length * 0.3)]; cx = a.x + 6; cz = a.z + 4; cy = th(cx, cz) + 2.2; tx = s.x; tz = s.z; ty = th(s.x, s.z); }
+      if (k === 0) { const a = M.road[Math.floor(M.road.length * 0.3)]; cx = a.x; cz = a.z; cy = th(cx, cz) + 3.5; tx = s.x; tz = s.z; ty = th(s.x, s.z); }
       else if (k === 1) { cx = M.x0 - 260; cz = (M.z0 + M.z1) / 2 + 60; cy = 45; tx = s.x; tz = s.z; ty = th(s.x, s.z) * 0.6; }
-      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + 6; tx = s.x + 400; tz = s.z - 60; ty = 40; }
+      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + 14; tx = s.x + 600; tz = s.z - 80; ty = cy + 25; }
       if (kind === 'gunbatimi') g.env.time = 17.7;
       pl.pos.set(cx, th(cx, cz) + 0.2, cz); sim(1);
       look = free(cx, cy, cz, tx, ty, tz);

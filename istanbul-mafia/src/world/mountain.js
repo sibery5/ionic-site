@@ -112,8 +112,10 @@ export function mountainMaterial(q) {
         vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil);
         alb = mix(alb, cMid, midW);
         // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
-        vec3 cR = rA.rgb * mix(vec3(1.18, 1.08, 0.9), vec3(1.26, 1.12, 0.92), nzL.g);
-        cR = mix(cR, cShrub * 1.1, smoothstep(0.55, 0.75, nzM.a + nzL.b * 0.3) * 0.55 * (1.0 - peakW));
+        vec3 cR = rA.rgb * mix(vec3(1.25, 1.1, 0.86), vec3(1.32, 1.15, 0.88), nzL.g);
+        // çalı lekeleri kaya yüzeyinin kendi izdüşümünde (yatay gürültü dik yüzde dikey çizgilere uzuyordu)
+        vec4 nzR = texture2D(tNoise, ruv * 0.45);
+        cR = mix(cR, cShrub * 1.15, smoothstep(0.5, 0.7, nzR.a + nzR.b * 0.25) * 0.7 * (1.0 - peakW));
         vec3 cPeak = mix(cR * 1.08, sA.rgb * vec3(0.95, 0.93, 0.9), 0.35 * nzM.b);
         alb = mix(alb, cR, rockW);
         alb = mix(alb, cPeak, peakW * (1.0 - grav));
