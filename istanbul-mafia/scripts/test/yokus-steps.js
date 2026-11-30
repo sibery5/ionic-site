@@ -7,7 +7,7 @@ const VIEWS = [
   // ad, kamera x y z, bakış x y z
   ['yokus', 186, 3.2, -104, 60, 14, -111], // Tophane kıyısından Cihangir yokuşu (z = −111 sokağı)
   ['merdiven', -29, 2.4, 58, -29, 9, -10], // Kamondo Yokuşu merdiveni, alttan
-  ['galata', -2, 2.2, 56, -88, 22, 5], // Karaköy'den Galata'ya tırmanış
+  ['galata', -29, 6.5, 18, -88, 14, 10], // Kamondo merdiveni ortasından Galata meydanı ve istinat duvarı
 ];
 module.exports = async (p, out) => {
   p.setDefaultTimeout(900000);
