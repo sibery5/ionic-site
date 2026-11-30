@@ -40,7 +40,7 @@ module.exports = async (p, out) => {
       g.enterVehicle(v, true);
       pl.camPitch = 0.22; pl.camYaw = v.heading + Math.PI;
       sim(1.6);
-      if (v.shipRef) { const sh = v.shipRef; v.heading = Math.atan2(sh.pos.x - v.pos.x, sh.pos.z - v.pos.z); pl.camYaw = v.heading + Math.PI; sim(0.6); }
+      if (v.shipRef) { const sh = v.shipRef; v.heading = Math.atan2(sh.pos.x - v.pos.x, sh.pos.z - v.pos.z); pl.camYaw = v.heading; sim(0.6); }
       const scr = v.shipRef ? v.shipRef.pos.clone().project(g.camera).toArray().map((x) => +x.toFixed(2)) : null;
       const cam = g.camera.position, P = OCEAN_P();
       // yakındaki tekne/gemi ve maskeye girenler
