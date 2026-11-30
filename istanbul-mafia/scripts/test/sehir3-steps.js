@@ -21,7 +21,8 @@ module.exports = async (p) => {
     walk(Math.PI / 2, 6); A.bridge = at();
     // 4) uçuşlar: 0–112 sn boyunca konumlar
     const f0 = AP.flyers[0].m, f1 = AP.flyers[1].m; let touch = null, minY0 = 99, maxY1 = 0, taxied = false;
-    for (let i = 0; i < 112 * 2; i++) { sim(0.5); if (f0.visible && f0.position.y < 0.05 && touch === null) touch = +f0.position.z.toFixed(0); if (f0.position.x < 905 && f0.visible) taxied = true; maxY1 = Math.max(maxY1, f1.position.y); minY0 = Math.min(minY0, f0.position.y); }
+    let air0 = false; // [Ş4] teker koyma = havadan yere geçiş anı (döngü ortasında başlarsa yerdeki uçak 'iniş' sayılmasın; örnek aralığı 0,1 sn)
+    for (let i = 0; i < 112 * 2; i++) { for (let k = 0; k < 5; k++) { sim(0.1); if (f0.visible && f0.position.y < 0.05 && air0 && touch === null) touch = +f0.position.z.toFixed(0); air0 = f0.visible && f0.position.y >= 0.05; } if (f0.position.x < 905 && f0.visible) taxied = true; maxY1 = Math.max(maxY1, f1.position.y); minY0 = Math.min(minY0, f0.position.y); }
     A.flights = { touchZ: touch, taxied, maxY1: +maxY1.toFixed(0) };
     // 5) park etmiş uçak: araçla gövdeye sür — içinden geçmemeli
     const v = game.vehicles.add('sedan', 905, -782, -Math.PI / 2); v.ai = null; v.vx = -14; v.vz = 0;

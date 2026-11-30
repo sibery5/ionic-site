@@ -36,10 +36,11 @@ export function buildIstiklal(city) {
     gb.box(0.09, 0.05, r1 - r0, { x: X + o, z: (r0 + r1) / 2, y: 0.0, color: 0x8a8c90, rough: 0.3, metal: 0.85 });
     gb.box(0.2, 0.012, r1 - r0, { x: X + o, z: (r0 + r1) / 2, y: 0.0, color: 0x3a3a38, rough: 0.9 });
   }
-  // ---- babalar: iki uçta ve her kavşağın iki yanında, cadde boyunca; ortada tramvay aralığı (2,9 m) ----
+  // babalar: iki uçta ve her kavşağın iki yanında; tramvay şeridindeki iki baba gömülür (tramvay yaklaşınca iner, geçince kalkar)
+  const pop = [];
   const bollardRow = (z) => {
     for (let x = X - hw + 0.4; x <= X + hw - 0.3; x += 1.45) {
-      if (Math.abs(x - X) < 1.45) continue;
+      if (Math.abs(x - X) < 1.2) { pop.push({ x, z, b: cols.addCircle(x, z, 0.14, 0, 0.95, 'bollard') }); continue; }
       gb.cyl(0.11, 0.13, 0.95, 8, { x, z, color: DARK, metal: 0.4, rough: 0.5 });
       gb.cyl(0.13, 0.13, 0.08, 8, { x, z, y: 0.72, color: BRASS, metal: 0.8, rough: 0.3 });
       cols.addCircle(x, z, 0.14, 0, 0.95, 'bollard');
@@ -73,6 +74,9 @@ export function buildIstiklal(city) {
       gb.box(0.05, 2.4, 3.6, { x: fx + nx * 0.02, z, y: 0.2, color: 0x2a3440, rough: 0.1, metal: 0.4 }); // vitrin
     }
   }
+  // gömülü babalar: tek ağ, her biri ayrı örnek (y ile iner/kalkar)
+  const pg = new GeoBuilder(); pg.cyl(0.11, 0.13, 0.95, 8, { color: DARK, metal: 0.4, rough: 0.5 }); pg.cyl(0.135, 0.135, 0.1, 8, { y: 0.72, color: 0xd03020, emis: 0.6 });
+  const popMesh = new THREE.InstancedMesh(pg.build(), city.propsMat2, Math.max(1, pop.length)); popMesh.frustumCulled = false; city.group.add(popMesh);
   const stat = new THREE.Mesh(gb.build(), city.propsMat2); stat.receiveShadow = true; stat.castShadow = city.quality !== 'low'; city.group.add(stat);
   // ---- tramvay ----
   const tm = new THREE.Mesh(tramGeometry(), city.propsMat); tm.castShadow = city.quality !== 'low'; city.group.add(tm);
@@ -81,7 +85,7 @@ export function buildIstiklal(city) {
   cols._insert(box);
   const tram = { m: tm, z: zA, v: 0, dir: 1, dwell: 4, wait: 0, zA, zB, box };
   const crowd = [];
-  const S = { tram, crowd, spawnT: 0, update: (dt, g) => update(S, dt, g), stats: { faces: I.faces.length, bollards: 0 } };
+  const S = { tram, crowd, pop, popMesh, spawnT: 0, update: (dt, g) => update(S, dt, g), stats: { faces: I.faces.length, bollards: 0 } };
   place(tram);
   city.istiklal = S;
   return S;
@@ -109,6 +113,7 @@ function blocked(T, g, dt) {
   T.blocker = null; return false;
 }
 const CROWD_MAX = 16;
+const _m4 = new THREE.Matrix4();
 function update(S, dt, g) {
   const T = S.tram;
   if (T.dwell > 0) { T.dwell -= dt; T.v = 0; }
@@ -122,6 +127,14 @@ function update(S, dt, g) {
     if (left < 0.05 && !blk) { T.z = goal; T.dir = -T.dir; T.dwell = TRAM.dwell; T.v = 0; }
   }
   place(T);
+  // gömülü babalar: tramvay 14 m'ye gelince iner (0,9 m/sn), uzaklaşınca kalkar; inikken çarpışma yok
+  for (let i = 0; i < S.pop.length; i++) {
+    const q = S.pop[i], near = Math.abs(q.z - T.z) < TRAM.len / 2 + 14;
+    q.h = Math.max(0, Math.min(1, (q.h ?? 1) + (near ? -1.2 : 0.9) * dt));
+    q.b.y1 = q.h > 0.3 ? 0.95 * q.h : 0;
+    _m4.makeTranslation(q.x, -0.95 * (1 - q.h), q.z); S.popMesh.setMatrixAt(i, _m4);
+  }
+  S.popMesh.instanceMatrix.needsUpdate = true;
   if (!g || !g.npcs || !g.player) return;
   // ---- kalabalık: oyuncu yakındayken caddede yürüyen yayalar (iki uç arasında devriye gibi gidip gelir) ----
   const p = g.player.pos, near = Math.abs(p.x - I.x) < 160 && p.z > I.z0 - 140 && p.z < I.z1 + 140;

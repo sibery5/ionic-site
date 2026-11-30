@@ -32,7 +32,7 @@ export function buildAdalar(city) {
       const t = (i / 8) * Math.PI * 2 + 0.2, x = a.x + Math.cos(t) * (a.rx * ring + 2.2), z = a.z + Math.sin(t) * (a.rz * ring + 2.2);
       if (!freeAt(a, x, z, 2)) continue;
       P.lampClassic.addTRS(x, 0, z, 0); cols.addCircle(x, z, 0.25, 0, 4.9, 'lamp'); city.addLight(x, 4.75, z, 0xffc27a, 0.75, true, 0.02); stats.lamps++;
-      if (i % 2) { const rot = Math.atan2(a.x - x, a.z - z) + Math.PI, bx = x + Math.sin(t) * 1.4, bz = z - Math.cos(t) * 1.4; P.bench.addTRS(bx, 0, bz, rot); cols.addLocal(bx, bz, rot, 0, -0.04, 1.8, 0.56, 0, 0.9, 'bench'); benches.push([bx, bz, rot, 0, 'ada']); }
+      if (i % 2) { const rot = Math.atan2(a.x - x, a.z - z) + Math.PI, bx = x + Math.sin(t) * 1.4, bz = z - Math.cos(t) * 1.4; P.bench.addTRS(bx, 0, bz, rot); cols.breakable(cols.addLocal(bx, bz, rot, 0, -0.04, 1.8, 0.56, 0, 0.9, 'bench'), 'bench', 70, P.bench, bx, 0, bz, rot); benches.push([bx, bz, rot, 0, 'ada']); }
     }
     // ağaçlar: çam (ağırlıklı) ve servi; köşk, yol ve rıhtımdan uzak
     const nT = Math.round(a.rx * a.rz / 95);
