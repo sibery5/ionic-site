@@ -128,8 +128,13 @@ module.exports = async (p, out) => {
     };
     const ram = (name, tag, speed = 55) => {
       const pl = g.player.pos;
-      const t = findInst(name, (x, z) => !!approach(x, z, tag));
+      // [Ş4] hedefin 3 m yanında bina olmasın: dar kaldırımda araç duvarla eşya arasından sıyrılıp geçebiliyor (ölçüm geçersiz)
+      const nearWall = (x, z) => ph.city.query(x - 3, z - 3, x + 3, z + 3, []).some((b) => typeof b.tag === 'object' && b.tag && b.y1 > 3);
+      const t = findInst(name, (x, z) => !nearWall(x, z) && !!approach(x, z, tag));
       if (!t) return { name, skip: 'yok' };
+      // [Ş4] hedef = eşyanın çarpışma kutusunun merkezi (örnek dayanak noktası kutudan 0,5 m kayık olabiliyor: bank;
+      // araç kutunun kenarını 0,1 m sıyırıp geçiyor, kırılma ölçülemiyordu)
+      { const bb = ph.city.query(t.x - 1, t.z - 1, t.x + 1, t.z + 1, []).find((b) => b.tag === tag); if (bb) { t.x = (bb.x0 + bb.x1) / 2; t.z = (bb.z0 + bb.z1) / 2; } }
       const ap = approach(t.x, t.z, tag);
       const v = g.vehicles.add('sedan', ap.sx, ap.sz, ap.a);
       v.ai = null;
