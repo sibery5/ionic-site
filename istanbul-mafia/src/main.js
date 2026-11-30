@@ -2,7 +2,7 @@
 import { buildCreatorStage } from './ui/creatorStage.js';
 import * as THREE from 'three';
 import { MOUNTAIN, terrainHeight } from './world/terrain.js';
-import { groundY, HILL } from './world/ground.js'; // [YK]
+import { groundY, HILL, YK } from './world/ground.js'; // [YK]
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -211,16 +211,20 @@ class Game {
     this.uniforms = { uNight: { value: 0 } };
     await step(0.08, 'Sokaklar döşeniyor...');
     this.city = new City(this.scene, this.map, this.physics, this.uniforms, q);
+    YK.active = true; // [YK] şehir kurulurken yokuştaki eşya/kutular zemine oturur (buildParks sonunda kapanır)
     this.city.buildGround(); await step(0.25, 'Boğaz suyu dolduruluyor...');
     this.city.buildWater(); this.city.buildShores(); await step(0.35, `${this.map.buildings.length} bina inşa ediliyor...`);
     this.city.buildBuildings(); await step(0.55, 'Sokak lambaları, ağaçlar, banklar...');
     this.city.buildStreetProps(); await step(0.65, 'Galata, Sultanahmet, Ayasofya, Dolmabahçe...');
     for (const b of this.map.landmarkBlocks) {
+      const ty = this.city.terraceY(b); if (ty !== null) YK.constLift = ty; // [YK] Galata terası
       const g = buildLandmark(b.landmark, b, this.physics.city, this.uniforms);
-      if (g) { this.city.group.add(g); if (g.userData.flag) this.flag = g.userData.flag; }
+      YK.constLift = null;
+      if (g) { if (ty !== null) g.position.y += ty; this.city.group.add(g); if (g.userData.flag) this.flag = g.userData.flag; }
     }
     buildBridgesAndIsland(this.city.group, this.physics.city, this.uniforms);
     this.city.buildParks();
+    YK.active = false; YK.constLift = null; // [YK]
     buildCafeTerraces(this.city); // [şehir] kafe dış masaları (parselin kendi önünde)
     this.seating = new Seating(this); // [dünya] sokak/sahil bankları (E: otur/kalk)
     // simge yapı kapıları

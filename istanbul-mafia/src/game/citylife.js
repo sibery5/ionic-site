@@ -18,7 +18,8 @@ const GROUP_KINDS = ['mf', 'mm', 'ff', 'single', 'mf', 'mm', 'ff', 'mf'];
 export function buildCafeTerraces(city) {
   const cols = city.physics.city, out = [];
   for (const c of CAFES) {
-    const gb = new GeoBuilder(), t = c.terrace, y = 0.15, nz = c.nz;
+    const base = c.b.yk ? c.b.yk.base : 0; // [YK] yokuşta teras kafe binasının taban kotunda
+    const gb = new GeoBuilder(), t = c.terrace, y = 0.15 + base, nz = c.nz;
     const tint = [0x8a1a1a, 0x1d5a2d, 0x1d3d6e, 0xc98a1a, 0x5a2d5a][c.b.colorIdx % 5];
     // ahşap deck
     gb.box(t.x1 - t.x0, 0.04, t.z1 - t.z0, { x: (t.x0 + t.x1) / 2, y, z: (t.z0 + t.z1) / 2, uv: 'wood', color: 0xb08a60, rough: 0.8 });
@@ -26,9 +27,9 @@ export function buildCafeTerraces(city) {
     const fz = nz > 0 ? t.z0 : t.z1, dep = t.z1 - t.z0;
     for (let x = t.x0; x < t.x1 - 0.01; x += 0.5) {
       const w = Math.min(0.5, t.x1 - x);
-      gb.box(w, 0.04, dep * 0.8, { x: x + w / 2, y: 2.5, z: fz + nz * dep * 0.4, rx: nz * 0.16, color: Math.round((x - t.x0) / 0.5) % 2 ? 0xf2efe6 : tint, rough: 0.9 });
+      gb.box(w, 0.04, dep * 0.8, { x: x + w / 2, y: 2.5 + base, z: fz + nz * dep * 0.4, rx: nz * 0.16, color: Math.round((x - t.x0) / 0.5) % 2 ? 0xf2efe6 : tint, rough: 0.9 });
     }
-    gb.box(t.x1 - t.x0, 0.22, 0.04, { x: (t.x0 + t.x1) / 2, y: 2.05, z: fz + nz * dep * 0.8, color: tint, rough: 0.9 });
+    gb.box(t.x1 - t.x0, 0.22, 0.04, { x: (t.x0 + t.x1) / 2, y: 2.05 + base, z: fz + nz * dep * 0.8, color: tint, rough: 0.9 });
     // masalar ve sandalyeler
     for (const tb of c.tables) {
       gb.cyl(0.36, 0.36, 0.03, 18, { x: tb.x, y: y + 0.72, z: tb.z, color: 0xe8e4dc, rough: 0.25 });
@@ -60,12 +61,12 @@ export function buildCafeTerraces(city) {
     // oturma yerleri: Seating (city.seats) üzerinden oyuncu oturabilir
     for (const s of c.seats) {
       const st = { x: s.x, y, z: s.z, heading: s.heading, kind: 'kafe', bench: -1, bx: s.x, bz: s.z, actor: null, cafe: c };
-      s.st = st;
+      s.st = st; s.y = y; // [YK] yokuşta taban kotu dahil
       (city.seats || (city.seats = [])).push(st);
       if (city.seatGrid) { const k = Math.floor(st.x / 16) * 4096 + Math.floor(st.z / 16); let a = city.seatGrid.get(k); if (!a) city.seatGrid.set(k, (a = [])); a.push(st); }
     }
     // gece: tente altı sıcak ışık
-    if (city.addLight) city.addLight((t.x0 + t.x1) / 2, 2.6, fz + nz * dep * 0.5, 0xffc27a, 0.8, true);
+    if (city.addLight) city.addLight((t.x0 + t.x1) / 2, 2.6 + base, fz + nz * dep * 0.5, 0xffc27a, 0.8, true);
     out.push(mesh);
   }
   return out;

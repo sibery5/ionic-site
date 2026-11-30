@@ -100,7 +100,7 @@ export class City {
     progress(0.7, 'Tarihi yapılar');
     for (const b of this.map.landmarkBlocks) {
       // [YK] yokuştaki simge blok (Galata) düz terasta: tüm parçaları ve çarpışmaları teras kotunda
-      const ty = HILL.terrace && HILL.terrace.block === b ? HILL.terrace.y : null;
+      const ty = this.terraceY(b);
       if (ty !== null) YK.constLift = ty;
       const g = buildLandmark(b.landmark, b, this.physics.city, this.uniforms);
       YK.constLift = null;
@@ -111,6 +111,8 @@ export class City {
     this.buildParks();
   }
 
+  // [YK] yokuştaki simge blok (Galata) terası: blok tamamen bu kotta kurulur (yoksa null)
+  terraceY(b) { return HILL.terrace && HILL.terrace.block === b ? HILL.terrace.y : null; }
   // ---------- yardımcılar (diğer dünya modülleri kullanır) ----------
   // Gece ışık kaynağı: (x,y,z) lamba başı; pool: zemine ışık havuzu çıkartması (y0 zemini)
   addLight(x, y, z, color = 0xffc27a, i = 1, pool = true, y0 = null) {

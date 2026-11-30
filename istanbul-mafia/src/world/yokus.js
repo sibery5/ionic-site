@@ -17,6 +17,7 @@ export function slopeQuat(x, z, out = _qa) {
 
 // Geometriyi xz'de en çok maxLen kenarlı üçgenlere böl, her köşeyi yamaca ser (y += hillH). Düz üst yüzlerin normali yamaç normali olur.
 export function drapeGeometry(geo, maxLen = 3) {
+  const wasIndexed = !!geo.index;
   const g = geo.index ? geo.toNonIndexed() : geo;
   const names = Object.keys(g.attributes), A = names.map((n) => g.attributes[n]), sz = A.map((a) => a.itemSize);
   const tris = [];
@@ -50,6 +51,7 @@ export function drapeGeometry(geo, maxLen = 3) {
     pos.setY(i, pos.getY(i) + hillH(x, z));
     if (nor && nor.getY(i) > 0.9) { const s = hillSlope(x, z); _n.set(-s.x, 1, -s.z).normalize(); nor.setXYZ(i, _n.x, _n.y, _n.z); }
   }
+  if (wasIndexed) { const n = pos.count, ix = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) ix[i] = i; res.setIndex(new THREE.BufferAttribute(ix, 1)); } // birleştirici: hepsi indeksli
   res.userData.ykDone = true;
   return res;
 }

@@ -3,6 +3,7 @@
 // heading: oturanın baktığı yön (bankın önü). Oyuncu E ile oturur; E / hareket / zıplama ile kalkar.
 // İç mekân oturma yerleri başka ekibin işidir (yalnız sokak bankları).
 
+import { liftAt } from './ground.js'; // [YK]
 export function buildSeats(city) {
   const seats = [];
   const B = city.benches || [];
@@ -11,7 +12,8 @@ export function buildSeats(city) {
     const c = Math.cos(rot), s = Math.sin(rot);
     for (const lx of [-0.45, 0.45]) {
       const lz = 0.25; // bank önüne doğru
-      seats.push({ x: x + lx * c + lz * s, y: b[3] || 0.15, z: z - lx * s + lz * c, heading: rot, kind: b[4] || 'bench', bench: i, bx: x, bz: z, actor: null });
+      seats.push({ x: x + lx * c + lz * s, y: (b[3] || 0.15) + liftAt(x, z), z: z - lx * s + lz * c, // [YK] yokuşta bank kotu
+         heading: rot, kind: b[4] || 'bench', bench: i, bx: x, bz: z, actor: null });
     }
   });
   city.seats = seats;
