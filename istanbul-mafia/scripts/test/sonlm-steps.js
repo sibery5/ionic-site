@@ -14,7 +14,7 @@ module.exports = async (p, out) => {
     console.log((pass ? 'OK  ' : 'FAIL') + ' ' + name, JSON.stringify(r)); if (!pass) fails.push(name); return r;
   };
   const shot = async (n, fn) => {
-    if (!process.env.LMSHOT) return;
+    if (!process.env.LMSHOT || (process.env.LMSHOT !== '1' && !n.includes(process.env.LMSHOT))) return;
     await p.evaluate(fn); await p.evaluate(() => { window.__render(); window.__render(); });
     await p.screenshot({ path: path.join(out, n), timeout: 240000 });
   };
@@ -43,7 +43,8 @@ module.exports = async (p, out) => {
   });
   await shot('son-kizkulesi-kapi.png', () => {
     const g = game, pl = g.player; if (pl.inInterior) g.interiors.exit(); sim(0.3); const d = window.__kz.door;
-    pl.pos.set(d.x + 5, 0.2, d.z + 2); pl.heading = -Math.PI / 2 - 0.3; pl.camYaw = pl.heading + Math.PI; pl.camPitch = 0.1; sim(0.5);
+    pl.pos.set(d.x + 2.5, 0.2, d.z + 3); sim(0.5);
+    g.camera.position.set(d.x + 9, 3.2, d.z + 7); g.camera.lookAt(d.x - 2, 4, d.z); g.camera.updateMatrixWorld();
   });
   await T('Galata seyir balkonu', () => {
     const g = game, pl = g.player, G = g.galata;
