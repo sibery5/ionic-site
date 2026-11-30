@@ -1,6 +1,7 @@
 // Sokak eşyası: lambalar (modern + tarihi fener), çöp kovası, bank, baba (bollard), yangın musluğu, İETT durağı,
 // büfe, simit arabası, gazete standı, telefon kulübesi, elektrik/telefon direkleri ve telleri, bayrak direkleri,
 // reklam panoları, park etmiş motosikletler, logar kapakları, ızgaralar ve yol çizgileri.
+import { liftAt } from './ground.js'; // [YK]
 import * as THREE from 'three';
 import { RNG } from '../core/util.js';
 import { glowTexture, AD_COUNT, PROP_UV, grassPBR } from '../core/textures.js';
@@ -324,6 +325,7 @@ export function buildStreetProps(city) {
     city.addAd(x, bl.h + 1.5 + 0.0, z + nz * 0.02, rot, r.int(0, AD_COUNT - 1), 7.0, 3.4, 0);
   }
   stripBlocked(city, halos, wires); // [şehir] Ş1
+  for (const A of [halos, wires]) for (let i = 0; i < A.length; i += 3) A[i + 1] += liftAt(A[i], A[i + 2]); // [YK] yokuşta lamba halesi ve teller
   // teller
   if (wires.length) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));

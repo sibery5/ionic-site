@@ -1,6 +1,7 @@
 // Yan içerik: rastgele sokak olayları (kapkaç, polis kovalamacası, çete pususu), kontrat (suikast) panosu,
 // bölge savaşı dalgaları (ele geçirilen bölgeye karşı saldırı). Ayrıca ortak dünya işaretçisi sınıfı.
 import * as THREE from 'three';
+import { groundY } from '../world/ground.js'; // [YK]
 import { randomLook } from '../entities/character.js';
 import { GANGS } from './economy.js';
 import { formatMoney, rng } from '../core/util.js';
@@ -43,9 +44,9 @@ export class MarkerSet {
     for (let i = 0; i < this.list.length; i++) {
       const mk = this.list[i], m = this.meshes[i];
       if (!m) continue;
-      let x = mk.x, z = mk.z, y = mk.y || 0;
+      let x = mk.x, z = mk.z, y = mk.y !== undefined ? mk.y : groundY(mk.x, mk.z); // [YK] yokuşta işaret zemine
       if (mk.actor) { x = mk.actor.pos.x; z = mk.actor.pos.z; y = mk.actor.pos.y + 0.5; m.visible = !mk.actor.dead && !mk.actor.vehicle; }
-      if (mk.vehicle) { x = mk.vehicle.pos.x; z = mk.vehicle.pos.z; y = mk.vehicle.def.hei; m.visible = !mk.vehicle.destroyed && g.player.vehicle !== mk.vehicle; }
+      if (mk.vehicle) { x = mk.vehicle.pos.x; z = mk.vehicle.pos.z; y = mk.vehicle.pos.y + mk.vehicle.def.hei; /* [YK] */ m.visible = !mk.vehicle.destroyed && g.player.vehicle !== mk.vehicle; }
       m.position.set(x, y, z);
       // [O4] alan halkası kameraya yaklaşınca solar (yakında ekranı kaplayan sarı duvar olmasın); halkanın içindeyken gizli
       const R = m.userData.ring;

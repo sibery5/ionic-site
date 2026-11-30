@@ -373,6 +373,9 @@ export function driveDynamics(v, dt, I) {
   if (throttle >= 0) v.brakeP *= Math.exp(-dt * 16);
   // el freni: arka tekerlekler kilitlenir -> ~0.45 g yavaşlama (eskiden aracı olduğu yerde durduruyordu)
   if (hb) fs -= Math.sign(fs) * Math.min(Math.abs(fs), (canDrive ? 3.2 : 7.5) * dt);
+  // [YK] yokuş: yerçekiminin yol boyu bileşeni — çıkarken yavaşlar, inerken hızlanır. Duran araçta (gaz yok ya da el freni)
+  // fren tutar: araç kaymaz. Gaz verilince kalkış yokuşu yener (çekiş > g·sin θ ≈ 1,7 m/s²).
+  if (I.gSlope && !(Math.abs(fs) < 0.6 && (throttle === 0 || hb)) && !(hb && Math.abs(fs) < 1.5)) fs += I.gSlope * dt;
   fs -= fs * Math.abs(fs) * 0.0008 * dt;
   // ağırlık aktarımı (yumuşatılmış boylamsal ivme, g): fren -> ön lastik yükü artar (dönüşe girer), gaz -> arka
   const lAcc = clamp((fs - fs0) / Math.max(dt, 1e-3) / 9.81, -1.2, 1.2);
