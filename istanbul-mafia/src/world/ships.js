@@ -468,7 +468,7 @@ export class ShipTraffic {
         for (let i = -2; i <= 2; i++) parts.push(vc(CY(0.25, 0.25, 0.9, 8, cx + (along ? i * 5 : -S.nx * 2.6), WATER_Y + 0.7, cz + (along ? -S.nz * 2.6 : i * 5)), 0x111111));
         oceanObstacle(cx, cz, w / 2, d / 2);
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1), new THREE.MeshBasicMaterial({ map: signTexture(p.name.toUpperCase() + ' İSKELESİ', '#1d3d6e', '#f2f0ea', 512, 96), side: THREE.DoubleSide }));
-        sign.position.set(cx + S.nx * 0.4, 4.2, cz + S.nz * 0.4); sign.rotation.y = along ? 0 : Math.PI / 2;
+        sign.position.set(cx + S.nx * 0.4, 4.2, cz + S.nz * 0.4); sign.rotation.y = Math.atan2(-S.nx, -S.nz); // [Ş4] tabela suya (vapur tarafına) bakar; z+/x+ iskelelerde ters okunuyordu
         this.group.add(sign);
       }
     }
