@@ -71,7 +71,7 @@ export function mountainMaterial(q) {
   const G = grassPBR(q), R = rockSet(q), S = gravelSet(q), nz = noiseTexture();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, normalMap: R.normalMap });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet, uMaxH: { value: Math.max(MOUNTAIN.maxH || 60, 130) } }); // [SON2] sıradağ 250 m'ye çıkıyor: zirve kuşağı mutlak ~95 m üstü
+    Object.assign(sh.uniforms, { tGA: { value: G.map }, tGN: { value: G.normalMap }, tRA: { value: R.map }, tRN: { value: R.normalMap }, tSA: { value: S.map }, tSN: { value: S.normalMap }, tNoise: { value: nz }, uWet: SHARED.uWet, uMaxH: { value: Math.max(MOUNTAIN.maxH || 60, 175) } }); // [SON2] sıradağ 250 m'ye çıkıyor: çıplak zirve kuşağı mutlak ~125 m üstü
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMt; varying vec2 vMt; varying vec3 vWP; varying vec3 vWN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vMt = aMt; vec4 wq = modelMatrix * vec4(transformed, 1.0); vWP = wq.xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
@@ -113,9 +113,10 @@ export function mountainMaterial(q) {
         vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil);
         alb = mix(alb, cMid, midW);
         // [SON2] harita dışı yamaçlar: ağaç sınırının altında çam ormanı örtüsü (taç lekeleri) — uzaktan koyu yeşil, sırtta kaya
-        float forest = step(1000.5, vWP.x) * (1.0 - smoothstep(80.0, 125.0, vWP.y + (nzM.g - 0.5) * 36.0)) * smoothstep(0.3, 0.55, nzL.r + nzM.a * 0.45);
+        float forest = step(1000.5, vWP.x) * (1.0 - smoothstep(110.0, 150.0, vWP.y + (nzM.g - 0.5) * 40.0)) * smoothstep(0.25, 0.5, nzL.r + nzM.a * 0.45) * (1.0 - smoothstep(0.45, 0.65, slope));
         vec3 cFor = mix(vec3(0.045, 0.075, 0.03), vec3(0.085, 0.105, 0.045), nzM.r) * (0.75 + gA.g * 0.5);
-        alb = mix(alb, cFor, forest * (1.0 - midW * 0.3));
+        alb = mix(alb, cFor, forest);
+        rockW *= 1.0 - forest * 0.85; // orman örtüsü orta-dik yamaçta kayayı örter (yalnız en dik yüzler çıplak)
         // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
         vec3 cR = rA.rgb * mix(vec3(1.62, 1.44, 1.14), vec3(1.72, 1.5, 1.16), nzL.g); // [SON2] açık kireçtaşı (gölgede koyu-mavi duvar gibi görünüyordu)
         // çalı lekeleri kaya yüzeyinin kendi izdüşümünde (yatay gürültü dik yüzde dikey çizgilere uzuyordu)
