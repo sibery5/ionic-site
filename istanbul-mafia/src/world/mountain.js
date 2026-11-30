@@ -111,7 +111,9 @@ export function mountainMaterial(q) {
         vec3 cMid = mix(mix(cSoil, cG * 0.9, 0.25), cShrub, shrub);
         vec3 alb = mix(cG, mix(cSoil, cNeedle, step(0.5, nzM.b)), soil);
         alb = mix(alb, cMid, midW);
-        vec3 cR = rA.rgb * mix(vec3(1.0), vec3(1.06, 1.0, 0.92), nzL.g);
+        // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
+        vec3 cR = rA.rgb * mix(vec3(1.18, 1.08, 0.9), vec3(1.26, 1.12, 0.92), nzL.g);
+        cR = mix(cR, cShrub * 1.1, smoothstep(0.55, 0.75, nzM.a + nzL.b * 0.3) * 0.55 * (1.0 - peakW));
         vec3 cPeak = mix(cR * 1.08, sA.rgb * vec3(0.95, 0.93, 0.9), 0.35 * nzM.b);
         alb = mix(alb, cR, rockW);
         alb = mix(alb, cPeak, peakW * (1.0 - grav));
@@ -184,7 +186,10 @@ function mountainGrass(M, q) {
         vec2 cell = uOrigin + aGrid * uSpacing;
         float rr = gh(cell * 1.31);
         vec2 wpos = cell + (vec2(gh(cell + 1.3), gh(cell + 7.1)) - 0.5) * uSpacing * 1.4;
-        vec4 hm = texture2D(tHM, (wpos - uM.xy) * uM.zw + uHalf);
+        vec2 huv = (wpos - uM.xy) * uM.zw;
+        vec4 hm = texture2D(tHM, huv + uHalf);
+        // [YP] dağ alanı dışında öbek yok: kenarda kenetlenen doku yükseklik/maskeyi şehrin üstüne taşıyor, öbekler havada çıkıyordu
+        hm.g *= step(0.0, huv.x) * step(huv.x, 1.0) * step(0.0, huv.y) * step(huv.y, 1.0);
         float dist = length(wpos - uCam.xz);
         // [YP] yakında yoğun (boşluksuz çayır), uzaklaştıkça öbekli
         float patchy = mix(1.0, smoothstep(0.25, 0.6, gh(floor(wpos / 3.0)) * 0.6 + hm.g * 0.5), smoothstep(6.0, 22.0, dist));

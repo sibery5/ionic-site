@@ -55,13 +55,15 @@ module.exports = async (p, out) => {
       look = k === 0 ? free(0.6, 1.7, d / 2 - 1.2, -0.3, k === 0 ? 2.4 : 1.6, -d / 2) : free(-w / 2 + 1.2, 1.6, -d / 2 + 1.5, w / 4, (ctx.h || 5) * 0.75, d / 4);
       info.ad = door.building.name; info.w = w; info.d = d;
     } else if (kind === 'dag' || kind === 'gunbatimi') {
-      const T = window.__terrain, M = T.MOUNTAIN, s = M.summit, k = +(a1 || 0);
-      const views = [[-60, 40, 0], [-150, 25, 1], [40, -120, 2], [-90, 30, 3]];
-      const [dx, dz] = views[k % views.length];
-      const cx = s.x + dx * (k === 1 ? 1.6 : 1), cz = s.z + dz * (k === 2 ? 1.4 : 1), cy = (T.terrainHeight(cx, cz) ?? 0) + (k === 1 ? 40 : 4);
-      pl.pos.set(cx, (T.terrainHeight(cx, cz) ?? 0) + 0.2, cz); sim(1);
-      look = free(cx, cy, cz, s.x, (T.terrainHeight(s.x, s.z) ?? 30) * (k === 1 ? 0.7 : 0.6), s.z);
-    }
+      // 0: dağ yolundan zirveye · 1: şehirden dağa (uzak) · 2: zirveden doğuya, katmanlı sırtlara · gün batımı: 1 numaralı açı
+      const T = window.__terrain, M = T.MOUNTAIN, s = M.summit, k = kind === 'gunbatimi' ? 1 : +(a1 || 0), th = (x, z) => T.terrainHeight(x, z) ?? 0;
+      let cx, cz, cy, tx, ty, tz;
+      if (k === 0) { const a = M.road[Math.floor(M.road.length * 0.3)]; cx = a.x + 6; cz = a.z + 4; cy = th(cx, cz) + 2.2; tx = s.x; tz = s.z; ty = th(s.x, s.z); }
+      else if (k === 1) { cx = M.x0 - 260; cz = (M.z0 + M.z1) / 2 + 60; cy = 45; tx = s.x; tz = s.z; ty = th(s.x, s.z) * 0.6; }
+      else { cx = s.x - 10; cz = s.z + 20; cy = th(cx, cz) + 6; tx = s.x + 400; tz = s.z - 60; ty = 40; }
+      if (kind === 'gunbatimi') g.env.time = 17.7;
+      pl.pos.set(cx, th(cx, cz) + 0.2, cz); sim(1);
+      look = free(cx, cy, cz, tx, ty, tz);
     hideUI();
     g.city.updateCamera && g.city.updateCamera(g.camera);
     window.__look = look; look();
