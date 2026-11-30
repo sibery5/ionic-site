@@ -2,7 +2,7 @@
 // merdivenli sokak basamakları ve baba sıraları. Yükseklikler ground.js'ten (tek kaynak).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HILL, YK, hillH, hillSurface, hillSlope, inHill } from './ground.js';
+import { HILL, YK, hillH, hillNatural, hillSurface, hillSlope, inHill } from './ground.js';
 import { STAIRS } from './map.js';
 import { pbrMaterial } from './shaders.js';
 import { ashlarPBR, granitePBR } from '../core/textures.js';
@@ -48,7 +48,7 @@ export function drapeGeometry(geo, maxLen = 3) {
   const pos = res.attributes.position, nor = N >= 0 ? res.attributes.normal : null;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, pos.getY(i) + hillH(x, z));
+    pos.setY(i, pos.getY(i) + hillNatural(x, z)); // kaldırım/bordür terasın üstünde değil (simge blok halkası): doğal yamaç
     if (nor && nor.getY(i) > 0.9) { const s = hillSlope(x, z); _n.set(-s.x, 1, -s.z).normalize(); nor.setXYZ(i, _n.x, _n.y, _n.z); }
   }
   if (wasIndexed) { const n = pos.count, ix = new (n > 65535 ? Uint32Array : Uint16Array)(n); for (let i = 0; i < n; i++) ix[i] = i; res.setIndex(new THREE.BufferAttribute(ix, 1)); } // birleştirici: hepsi indeksli
