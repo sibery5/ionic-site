@@ -109,10 +109,12 @@ const BC = 16;
 export function initGround(map) {
   const H = HILL;
   H.top = hillNatural((H.x0 + H.x1) / 2, (H.z0 + H.z1) / 2);
-  // Galata bloğu: düz teras (kule tabanı = kule merkezinin doğal kotu)
+  // Galata bloğu: kıyı kotunda (y = 0) düz teras; yokuş kuzey ve doğusunda istinat duvarıyla yükselir.
+  // Neden 0: haritada kule kıyıya 47 m; yükseltilmiş terasın güney/batı yüzü kıyı yoluna 4,5 m duvar olur ve Galata evlerinin
+  // güney sokağından meydana girişi kapanır (landmark testi). Kule tabanı zeminde, simge dosyalarına dokunulmaz.
   const gb = map.landmarkBlocks.find((b) => b.landmark === 'galata');
   H.terrace = null;
-  if (gb && inHill(gb.cx, gb.cz)) H.terrace = { x0: gb.x0, x1: gb.x1, z0: gb.z0, z1: gb.z1, y: Math.round(hillNatural(gb.cx, gb.cz) * 10) / 10, block: gb };
+  if (gb && inHill(gb.cx, gb.cz)) H.terrace = { x0: gb.x0, x1: gb.x1, z0: gb.z0, z1: gb.z1, y: 0, block: gb };
   // kaldırım tablaları (blok + kaldırım; simge blokta yalnız halka)
   H.slabs = [];
   for (const b of map.blocks) {

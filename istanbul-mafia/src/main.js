@@ -2,7 +2,7 @@
 import { buildCreatorStage } from './ui/creatorStage.js';
 import * as THREE from 'three';
 import { MOUNTAIN, terrainHeight } from './world/terrain.js';
-import { groundY, HILL, YK } from './world/ground.js'; // [YK]
+import { groundY, HILL, YK } from './world/ground.js'; // [YK] (Galata terası kıyı kotunda: seyir terası kotları değişmez)
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -387,34 +387,33 @@ class Game {
     const lm = this.map.landmarkBlocks.find((b) => b.landmark === 'galata');
     if (!lm) return;
     const cx = lm.cx, cz = lm.cz, R = GALATA.R; // [T] gerçek çap 16,45 m
-    const gy = groundY(cx, cz); // [YK] Galata terası (yokuş) kotu
-    this.galata = { cx, cz, R, gy };
+    this.galata = { cx, cz, R };
     // gövde çarpışmasını daire yaklaşımıyla yeniden kur (üst teras yürünebilir)
     this.physics.city.boxes.forEach((b) => { if (b.tag === 'galata') { b.y1 = -100; b.y0 = -101; } });
-    this.physics.city.add(cx - R, cz - R * 0.4, cx + R, cz + R * 0.4, gy, gy + 46, 'galataB');
-    this.physics.city.add(cx - R * 0.4, cz - R, cx + R * 0.4, cz + R, gy, gy + 46, 'galataB');
-    this.physics.city.add(cx - R * 0.72, cz - R * 0.72, cx + R * 0.72, cz + R * 0.72, gy, gy + 46, 'galataB');
-    this.physics.city.add(cx - R * 0.55, cz - R * 0.55, cx + R * 0.55, cz + R * 0.55, gy + 47.1, gy + 66, 'galataT');
+    this.physics.city.add(cx - R, cz - R * 0.4, cx + R, cz + R * 0.4, 0, 46, 'galataB');
+    this.physics.city.add(cx - R * 0.4, cz - R, cx + R * 0.4, cz + R, 0, 46, 'galataB');
+    this.physics.city.add(cx - R * 0.72, cz - R * 0.72, cx + R * 0.72, cz + R * 0.72, 0, 46, 'galataB');
+    this.physics.city.add(cx - R * 0.55, cz - R * 0.55, cx + R * 0.55, cz + R * 0.55, 47.1, 66, 'galataT');
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2;
       const x = cx + Math.cos(a) * (R + 0.4), z = cz + Math.sin(a) * (R + 0.4);
-      this.physics.city.add(x - 0.9, z - 0.9, x + 0.9, z + 0.9, gy + 46, gy + 47.1, 'galataRing');
+      this.physics.city.add(x - 0.9, z - 0.9, x + 0.9, z + 0.9, 46, 47.1, 'galataRing');
     }
-    this.worldInteract.push({ x: cx, z: cz + R * 0.55 + 0.9, y: gy + 47.1, r: 1.5, label: 'Asansörle aşağı in', action: () => this.leaveGalataTop() });
+    this.worldInteract.push({ x: cx, z: cz + R * 0.55 + 0.9, y: 47.1, r: 1.5, label: 'Asansörle aşağı in', action: () => this.leaveGalataTop() });
   }
   goGalataTop() {
     if (!this.galata) return;
     if (this.state.money < 50) return this.ui.notify('Bilet ₺50', 'warn');
     this.state.money -= 50;
     this.interiors.exit();
-    const { cx, cz, R, gy } = this.galata;
-    this.player.pos.set(cx, gy + 47.2, cz + R * 0.55 + 1.0);
+    const { cx, cz, R } = this.galata;
+    this.player.pos.set(cx, 47.2, cz + R * 0.55 + 1.0);
     this.player.camYaw = 0; this.player.heading = 0; this.player.vy = 0;
     this.ui.locationBanner('Galata Kulesi · Seyir Terası');
   }
   leaveGalataTop() {
     const { cx, cz, R } = this.galata;
-    this.player.pos.set(cx, this.galata.gy, cz + R + 2.2); this.player.vy = 0;
+    this.player.pos.set(cx, 0, cz + R + 2.2); this.player.vy = 0;
   }
 
   setupCreatorScene() {
