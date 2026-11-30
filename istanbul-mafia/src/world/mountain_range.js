@@ -27,9 +27,9 @@ function ridged(x, z, s, oct) {
 
 // sırtlar: [tepe çizgisinin haritadan uzaklığı (m), tepe yüksekliği, değişim, batı yarı genişlik, doğu yarı genişlik, z ölçeği, tohum, z zarfı]
 const RIDGES = [
-  { u: 120, A: 175, dA: 120, Ww: 95, We: 85, zs: 95, seed: 11, env: [140, 330, 930, 760] }, // kayalık ana kütle
-  { u: 345, A: 215, dA: 110, Ww: 105, We: 95, zs: 130, seed: 23, env: [40, 280, 1050, 820] },
-  { u: 590, A: 265, dA: 130, Ww: 130, We: 140, zs: 170, seed: 37, env: [-120, 220, 1180, 860] },
+  { u: 130, A: 165, dA: 80, Ww: 100, We: 90, zs: 150, seed: 11, env: [140, 330, 930, 760] }, // kayalık ana kütle
+  { u: 360, A: 210, dA: 85, Ww: 110, We: 100, zs: 190, seed: 23, env: [40, 280, 1050, 820] },
+  { u: 600, A: 265, dA: 100, Ww: 135, We: 140, zs: 230, seed: 37, env: [-120, 220, 1180, 860] },
 ];
 const crestU = (r, z) => r.u + 28 * Math.sin(z * 0.0083 + r.seed) + 14 * Math.sin(z * 0.021 + r.seed * 2.3);
 
@@ -50,13 +50,15 @@ export function rangeHeight(x, z) {
     const env = ss(r.env[0], r.env[1], z) * ss(r.env[2], r.env[3], z);
     if (env <= 0) continue;
     // tepe dizisi: z boyunca sivri doruklar ve aralarında boyunlar
-    const pk = ridged(z / r.zs, r.seed * 7.1, r.seed, 3);
+    // (iki oktav + yumuşak gürültü: tek oktavlı sırt gürültüsü iğne gibi sivri doruklar veriyordu — Dolomit değil Aydos)
+    const pk = 0.55 * ridged(z / r.zs, r.seed * 7.1, r.seed, 2) + 0.45 * vn(z / (r.zs * 0.6), r.seed * 3.3, r.seed + 9);
     const A = (r.A + r.dA * (pk - 0.45)) * env;
     const d = u - crestU(r, z), W = d < 0 ? r.Ww : r.We;
     let p = Math.max(0, 1 - (d / W) * (d / W)); p = p * p * (1.6 - 0.6 * p); // yamaçta içbükey (aşağıda yayvan, sırtta dik)
-    // dereler: sırta dik inen oluklar (z'de hızlı, x'te yavaş değişen gürültü), sırtın kendisinde zayıf
-    const gully = ridged(x / 160, z / 34, r.seed + 3, 3);
-    const rr = A * p * (0.72 + 0.4 * gully);
+    // dereler: sırta dik inen oluklar (z'de hızlı, x'te yavaş değişen gürültü). Yalnız yamacın ortasını oyar (p(1-p)):
+    // tepe çizgisine çarpan oluk ±%20 genlikle 34 m'de bir iğne gibi sivri doruk üretiyordu.
+    const gully = ridged(x / 160, z / 38, r.seed + 3, 2);
+    const rr = A * (p - 1.3 * gully * p * (1 - p));
     h = Math.max(h, rr) + Math.min(h, rr) * 0.12; // yumuşak birleşim: etekler birbirine dolar, vadiler kalır
   }
   // ince doku (kaya tümsekleri)

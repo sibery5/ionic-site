@@ -117,10 +117,10 @@ export function mountainMaterial(q) {
         vec3 cFor = mix(vec3(0.045, 0.075, 0.03), vec3(0.085, 0.105, 0.045), nzM.r) * (0.75 + gA.g * 0.5);
         alb = mix(alb, cFor, forest * (1.0 - midW * 0.3));
         // kaya: sıcak kireçtaşı tonu (gölgede gökyüzü ışığıyla maviye kaymasın), dik yüzde de yer yer çalı/ot tutunur
-        vec3 cR = rA.rgb * mix(vec3(1.25, 1.1, 0.86), vec3(1.32, 1.15, 0.88), nzL.g);
+        vec3 cR = rA.rgb * mix(vec3(1.62, 1.44, 1.14), vec3(1.72, 1.5, 1.16), nzL.g); // [SON2] açık kireçtaşı (gölgede koyu-mavi duvar gibi görünüyordu)
         // çalı lekeleri kaya yüzeyinin kendi izdüşümünde (yatay gürültü dik yüzde dikey çizgilere uzuyordu)
         vec4 nzR = texture2D(tNoise, ruv * 0.45);
-        cR = mix(cR, cShrub * 1.15, smoothstep(0.5, 0.7, nzR.a + nzR.b * 0.25) * 0.7 * (1.0 - peakW));
+        cR = mix(cR, cShrub * 1.15, smoothstep(0.62, 0.8, nzR.a + nzR.b * 0.25) * 0.45 * (1.0 - peakW)); // [SON2] seyrek, hafif (dik yarmada alaca desen gibiydi)
         vec3 cPeak = mix(cR * 1.08, sA.rgb * vec3(0.95, 0.93, 0.9), 0.35 * nzM.b);
         alb = mix(alb, cR, rockW);
         alb = mix(alb, cPeak, peakW * (1.0 - grav));
@@ -136,6 +136,13 @@ export function mountainMaterial(q) {
         alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 0.99, 0.97), aD * 0.35);
         diffuseColor.rgb *= alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mR;')
+      // [SON2] gölgedeki yamaç yalnız gök ışığı alıp koyu-mavi duvar gibi görünüyordu (sahibin "mavimsi dağ" şikâyeti): güneşin
+      // aydınlattığı karşı yamaçlardan sıcak geri yansıma (güneş renginin ~%18'i, yalnız güneşe sırtı dönük yüzlerde)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          float nlB = dot(normal, directionalLights[0].direction);
+          reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * directionalLights[0].color * vec3(0.2, 0.18, 0.14) * (1.0 - smoothstep(-0.25, 0.4, nlB));
+        #endif`)
       .replace('#include <normal_fragment_maps>', 'vec3 mapN = mN * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.split('vNormalMapUv').join('(vWP.xz / 3.0)'));
   };
