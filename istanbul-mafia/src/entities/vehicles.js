@@ -14,7 +14,7 @@ const _drvIn = { throttle: 0, steer: 0, hb: false, canDrive: false, offRoad: fal
 import { driveVehicleAI, maybePark, maybeUnpark } from '../world/traffic_ai.js';
 import { Debris } from '../world/debris.js';
 import { bridgeHeightAt, bridgeSlopeAt, bridgeJointCrossed } from '../world/bridge_profile.js';
-import { terrainHeight } from '../world/terrain.js';
+import { terrainY } from '../world/ground.js'; // [YK] dağ + yokuş tek kaynak
 import { districtDensity } from '../world/map.js'; // [şehir] Ş5
 import { BIKE_BUILDERS } from './two_wheelers.js';
 import { seatDriver, hideSeatRider } from './character.js';
@@ -1879,7 +1879,7 @@ export class Vehicle {
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.order = 'YXZ'; // yönelim sonra yerel eğim (köprü rampası, batma)
     if (this.flip) { this.mesh.position.y += this.flipLift || 0; this.mesh.rotation.set(this.flip.x, this.heading, this.flip.z); return; }
-    this.mesh.rotation.set(this.sinking > 0 ? Math.min(0.5, this.sinking * 0.2) : (this.roadPitch || 0), this.heading, this.lean);
+    this.mesh.rotation.set(this.sinking > 0 ? Math.min(0.5, this.sinking * 0.2) : (this.roadPitch || 0), this.heading, this.lean + (this.roadRoll || 0)); // [YK] yan eğim
   }
 
   dispose() {
@@ -2447,7 +2447,7 @@ export class Vehicle {
     // zemin türü (oyuncu): çim/toprakta tutunma düşer, çakıl sesi
     if (isPlayer) {
       this.surfT = (this.surfT || 0) - dt;
-      if (this.surfT <= 0) { this.surfT = 0.3; this.surface = g.combat && g.combat.surfaceAt && this.pos.y < 1 ? g.combat.surfaceAt(this.pos.x, this.pos.z) : 'concrete'; }
+      if (this.surfT <= 0) { this.surfT = 0.3; this.surface = g.combat && g.combat.surfaceAt && this.pos.y - (this.groundY || 0) < 1 ? /* [YK] */ g.combat.surfaceAt(this.pos.x, this.pos.z) : 'concrete'; }
     } else this.surface = 'concrete';
     const offRoad = this.surface === 'grass' || this.surface === 'dirt';
     // vites ve devir
@@ -2487,7 +2487,9 @@ export class Vehicle {
     this.rpm += (rpmT - this.rpm) * Math.min(1, dt * (this.shiftT > 0 ? 18 : 8));
     // [A2] boylamsal + yanal dinamik vehicle_physics.js driveDynamics içinde (node testiyle ölçülebilir)
     const DI = _drvIn; DI.throttle = throttle; DI.steer = steer; DI.hb = hb; DI.canDrive = canDrive; DI.offRoad = offRoad;
-    DI.fs = fs; DI.ls = ls; DI.max = max; DI.wet = g.env && g.env.rainAmount ? 1 - g.env.rainAmount * 0.18 : 1;
+    DI.fs = fs; DI.ls = ls; DI.max = max;
+    DI.gSlope = this.kind === 'car' && this._onTerrain && !this.vy ? 9.81 * Math.sin(this.roadPitch || 0) : 0; // [YK] yokuş: yerçekimi (yol boyu)
+    DI.wet = g.env && g.env.rainAmount ? 1 - g.env.rainAmount * 0.18 : 1;
     driveDynamics(this, dt, DI);
     fs = this.fs; ls = this.ls;
     // ağırlık transferi: fren → burun dalar, viraj → gövde dışa yatar (yay-sönüm hedefi)
@@ -2532,13 +2534,20 @@ export class Vehicle {
     if (this.kind === 'car' && !this.sinking && !this.vy && !(this.destroyed && this.pos.y > (this.groundY || 0) + 0.01)) {
       const by = phys.interiorMode ? null : bridgeHeightAt(this.pos.x, this.pos.z, this.pos.y); // [şehir] y: viyadük katı
       // [dağ] araçlar arazi yüksekliğini hiç okumuyordu (köprü dışı her yer 0): dağa çıkılamıyordu. Arazi bölgesinde yükseklik + eğim
-      const th = by === null && !phys.interiorMode && this.pos.x > 900 ? terrainHeight(this.pos.x, this.pos.z) : null;
+      // [YK] yokuş (ground.js): araç tekerlek izinden eğim (burun) ve yatış (yan eğim) alır
+      const th = by === null && !phys.interiorMode ? terrainY(this.pos.x, this.pos.z) : null;
       this.groundY = by !== null ? by : th !== null ? th : 0;
       this.pos.y = this.groundY;
+      this.roadRoll = 0; this._onTerrain = th !== null && th > 0.05;
       if (th !== null) {
-        const fx = Math.sin(this.heading), fz = Math.cos(this.heading), L = def.len * 0.45;
-        const hf = terrainHeight(this.pos.x + fx * L, this.pos.z + fz * L), hb = terrainHeight(this.pos.x - fx * L, this.pos.z - fz * L);
+        const fx = Math.sin(this.heading), fz = Math.cos(this.heading), L = def.len * 0.45, W = def.wid * 0.45;
+        const hf = terrainY(this.pos.x + fx * L, this.pos.z + fz * L), hb = terrainY(this.pos.x - fx * L, this.pos.z - fz * L);
         this.roadPitch = hf !== null && hb !== null ? -Math.atan((hf - hb) / (2 * L)) : 0;
+        // yerel +x (sol) = dünya (cos h, −sin h)
+        const hl = terrainY(this.pos.x + fz * W, this.pos.z - fx * W), hr = terrainY(this.pos.x - fz * W, this.pos.z + fx * W);
+        this.roadRoll = hl !== null && hr !== null ? Math.atan((hl - hr) / (2 * W)) : 0;
+        // gövde merkezi: dört teker temas noktasının ortalaması (tepe/çukurda teker havada ya da gömülü kalmasın)
+        if (hf !== null && hb !== null && hl !== null && hr !== null) this.pos.y = this.groundY = Math.max(th, (hf + hb + hl + hr) / 4);
       } else if (by !== null) {
         const sl = bridgeSlopeAt(this.pos.x, this.pos.z, this._slope || (this._slope = { x: 0, z: 0 }), this.pos.y); // [şehir]
         this.roadPitch = -Math.atan(sl.x * Math.sin(this.heading) + sl.z * Math.cos(this.heading));
@@ -2735,7 +2744,7 @@ export class VehicleManager {
     d.vehicle = null;
     d.model.root.visible = true;
     if (d.isPlayer && v.kind !== 'car') d.vy = 0;
-    if (this.game.physics && v.kind === 'car') this.game.physics.resolveCircle(d.pos, 0.35, 0);
+    if (this.game.physics && v.kind === 'car') this.game.physics.resolveCircle(d.pos, 0.35, this.game.physics.groundAt(d.pos.x, d.pos.z)); /* [YK] */
     if (v.kind === 'boat' && d.isPlayer && this.game.boats && this.game.boats.deckSpot) this.game.boats.deckSpot(v, d); // [hareket] tekneden kalkınca güvertede kal
     if (d.isPlayer) this.game.onPlayerExitVehicle && this.game.onPlayerExitVehicle(v);
   }

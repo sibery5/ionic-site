@@ -14,6 +14,7 @@ import { WEAPONS } from './weapons.js';
 import { CARS } from './economy.js';
 import { AIR_TYPES, buildAircraftModel } from '../entities/aircraft.js';
 import { audio } from '../core/audio.js';
+import { groundY } from '../world/ground.js'; // [YK] yokuşta görüş ışınları yerden
 
 // [savaş] megafon anonsları (yıldıza göre)
 const ANNOUNCE = {
@@ -116,7 +117,7 @@ export class Wanted {
       if (d < 4) { v = true; break; }
       if (rays++ >= 3) break;
       const py = n.passengerOf ? n.pos.y + 1.1 : n.pos.y + 1.6;
-      if (g.physics.lineOfSight(n.pos.x, py, n.pos.z, x, 1.5, z)) { v = true; break; }
+      if (g.physics.lineOfSight(n.pos.x, py, n.pos.z, x, groundY(x, z) + 1.5, z)) { v = true; break; } // [YK] yerden
     }
     if (!v) {
       for (const veh of g.vehicles.list) {
@@ -595,7 +596,7 @@ export class Wanted {
     else if (reached || (this.clockT || 0) > S.t) {
       const a = Math.random() * Math.PI * 2, r = this.searchR * (0.35 + Math.random() * 0.65);
       const pr = S.v.set(this.lkp.x + Math.sin(a) * r, 0, this.lkp.z + Math.cos(a) * r);
-      g.physics.resolveCircle(pr, 0.5, 0);
+      g.physics.resolveCircle(pr, 0.5, g.physics.groundAt(pr.x, pr.z)); /* [YK] */
       S.x = pr.x; S.z = pr.z; S.t = (this.clockT || 0) + 14; S.lkp = false;
       if (reached && Math.random() < 0.25) n.say(['Burada yok!', 'Merkez, şüpheliyi kaybettik.', 'Etrafı arayın!'], 0.5);
     }
@@ -938,7 +939,7 @@ export class Wanted {
       v.warnT = 0;
       const yaw = v.heading + ud.turret.rotation.y;
       const ox = v.pos.x + Math.sin(yaw) * 6.2, oy = v.pos.y + 1.85, oz = v.pos.z + Math.cos(yaw) * 6.2;
-      if (!g.physics.lineOfSight(ox, oy, oz, v.aimX, 1.2, v.aimZ)) { v.reloadT = 2; return; }
+      if (!g.physics.lineOfSight(ox, oy, oz, v.aimX, groundY(v.aimX, v.aimZ) + 1.2, v.aimZ)) { v.reloadT = 2; return; } // [YK]
       v.reloadT = 8 + Math.random() * 3; v.recoil = 1;
       const sh = this.shooter(v, ox, oy, oz);
       const ax = this.rocketAim(v.aimX, v.aimZ, d);

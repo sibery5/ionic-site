@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bridgeHeightAt } from './bridge_profile.js';
+import { hillSurface } from './ground.js'; // [YK]
 import { inE5, e5DeckY, HW_DECK } from './highway_profile.js'; // [şehir] Ş1
 import { approachCeiling, APPROACH } from './approach.js'; // [Ş4]
 
@@ -87,7 +88,7 @@ export class TrafficLights {
       const px = n0.x + a.dx * (a.stop + 0.4) + rx * (a.hw + 1.0), pz = n0.z + a.dz * (a.stop + 0.4) + rz * (a.hw + 1.0);
       const rot = Math.atan2(a.dx, a.dz);
       Q.setFromAxisAngle(UP, rot);
-      const py = (px < 900 && bridgeHeightAt(px, pz)) || 0; // köprü rampasındaysa tabliye üstüne (dağ arazisi değil)
+      const py = (px < 900 && bridgeHeightAt(px, pz)) || hillSurface(px, pz) || 0; // köprü rampasındaysa tabliye üstüne (dağ arazisi değil); [YK] yokuşta zemine
       // [şehir] E-5 viyadüğünün altında direk kısalır (kiriş altı 4,8 m): kol ve başlıklar aynı oranda iner
       let kH = inE5(px, pz, 1.5) && (e5DeckY(px) || 0) > 2 ? Math.min(1, (HW_DECK - 1.2 - 0.35) / 5.6) : 1;
       { const ap = approachCeiling(px, pz); if (ap < 6) kH = Math.min(kH, Math.max(0.55, (ap + APPROACH.clear - 1.6) / 5.6)); } // [Ş4] yaklaşma koridorunda kısa direk

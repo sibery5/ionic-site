@@ -5,6 +5,7 @@
 // doğrudan takipte ışın bıyıkları).
 import { clamp, angleDiff } from '../core/util.js';
 import { audio } from '../core/audio.js';
+import { groundY } from './ground.js'; // [YK]
 
 const _L = {}, _N = {};
 const IDM_S0 = 2.2, IDM_B = 3.2;
@@ -209,7 +210,8 @@ export function driveVehicleAI(mgr, v, dt) {
         if (ai.dirChkT <= 0) {
           ai.dirChkT = 0.25; // [kanun] ışın testleri seyrek
           const rx = -fz, rz = fx, w = v.def.wid * 0.5;
-          ai.dirOK = g.physics.lineOfSight(v.pos.x + rx * w, 0.8, v.pos.z + rz * w, tgp.x, 0.8, tgp.z) && g.physics.lineOfSight(v.pos.x - rx * w, 0.8, v.pos.z - rz * w, tgp.x, 0.8, tgp.z);
+          const y0 = v.pos.y + 0.8, y1 = groundY(tgp.x, tgp.z) + 0.8; // [YK] yokuşta yerden 0,8 m
+          ai.dirOK = g.physics.lineOfSight(v.pos.x + rx * w, y0, v.pos.z + rz * w, tgp.x, y1, tgp.z) && g.physics.lineOfSight(v.pos.x - rx * w, y0, v.pos.z - rz * w, tgp.x, y1, tgp.z);
         }
         direct = !!ai.dirOK;
       }
@@ -370,7 +372,7 @@ export function driveVehicleAI(mgr, v, dt) {
   let want = Math.atan2(tx - v.pos.x, tz - v.pos.z);
   if (chaseDirect && Math.abs(sp) > 2) {
     const L = Math.max(6, Math.abs(sp) * 1.1);
-    const ray = (a) => { const h = g.physics.raycastShared(v.pos.x + Math.sin(a) * v.def.len * 0.5, 0.7, v.pos.z + Math.cos(a) * v.def.len * 0.5, Math.sin(a), 0, Math.cos(a), L); return h ? h.t : L; };
+    const ray = (a) => { const h = g.physics.raycastShared(v.pos.x + Math.sin(a) * v.def.len * 0.5, v.pos.y + 0.7 /* [YK] */, v.pos.z + Math.cos(a) * v.def.len * 0.5, Math.sin(a), 0, Math.cos(a), L); return h ? h.t : L; };
     const c = ray(want);
     if (c < L * 0.8) {
       const l = ray(want + 0.45), r = ray(want - 0.45);

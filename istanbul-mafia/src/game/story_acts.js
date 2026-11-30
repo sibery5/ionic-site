@@ -8,6 +8,7 @@
 // conspiracy, kurtarma ('catis'|'kandir'), riza ('olu'), baba ('sur'|'oldur'), babaDown, dogan_yol, murat_yol, finalBoss, son.
 import * as THREE from 'three';
 import { randomLook } from '../entities/character.js';
+
 import { rng } from '../core/util.js';
 import { GANGS } from './economy.js';
 
@@ -324,7 +325,7 @@ export function buildArc(H) {
           M.s.t += dt;
           const d = Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z);
           if (car.ai && car.ai.mode === 'direct') { car.ai.target = (p.vehicle || p).pos; car.ai.cruise = d > 70 ? 26 : d > 35 ? 14 : 0; }
-          const see = d < 150 && g.physics.lineOfSight(car.pos.x, 1.4, car.pos.z, p.pos.x, 1.4, p.pos.z);
+          const see = d < 150 && g.physics.lineOfSight(car.pos.x, car.pos.y + 1.4, car.pos.z, p.pos.x, p.pos.y + 1.4, p.pos.z) /* [YK] */;
           M.s.lostT = d > 150 || (!see && d > 80) ? M.s.lostT + dt : Math.max(0, M.s.lostT - dt * 2);
           M.dialogue.meter(M.s.lostT > 0 ? 'GÖZCÜYÜ ATIYORSUN' : 'GÖZCÜ SENİ İZLİYOR', M.s.lostT / 6, M.s.lostT > 0 ? '#5ad18a' : '#ffb347');
           if (M.s.lostT >= 6) { M.dialogue.meter(null); car.ai = { empty: true }; M.data.lost = true; M.g.ui.notify('Rıza\'yı attın.', 'good'); return 'next'; }

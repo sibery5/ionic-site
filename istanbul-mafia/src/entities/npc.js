@@ -2,6 +2,7 @@
 // Savaş YZ'si: tepki gecikmesi, siper arama (bina köşeleri / araçlar), kuşatma, baskılama, mesafe/harekete göre isabet,
 // atış slotları (aynı anda oyuncuya isabetli ateş eden NPC sayısı sınırlı). Siviller: günlük rutinler, kaçma/sinme, laf atma.
 // Kalabalık LOD: uzak NPC'ler daha seyrek güncellenir, 60 m ötesinde animasyon atlanır.
+import { ykLift, groundY } from '../world/ground.js'; // [YK]
 import * as THREE from 'three';
 import { outfit, equipKit } from '../game/body.js';
 import { Actor } from './actor.js';
@@ -600,7 +601,7 @@ export class NPC extends Actor {
     if (thru(F)) {
       // sokak boyunca kaçış tehdide doğru: doğrudan uzağa (gerekirse karşı kaldırıma)
       const ax = this.pos.x - from.x, az = this.pos.z - from.z, al = Math.hypot(ax, az) || 1;
-      probe.set(this.pos.x + ax / al * 20, 0, this.pos.z + az / al * 20); g.physics.resolveCircle(probe, 0.5, 0);
+      probe.set(this.pos.x + ax / al * 20, 0, this.pos.z + az / al * 20); g.physics.resolveCircle(probe, 0.5, g.physics.groundAt(probe.x, probe.z)); /* [YK] */
       F = { x: probe.x, z: probe.z, street: true };
     }
     this.flee = F;
@@ -705,7 +706,7 @@ export class NPC extends Actor {
     const side = this.side;
     const fx = t.pos.x + (-dz / l) * side * lat + (dx / l) * fwd, fz = t.pos.z + (dx / l) * side * lat + (dz / l) * fwd;
     probe.set(fx, 0, fz);
-    this.game.physics.resolveCircle(probe, 0.5, 0);
+    this.game.physics.resolveCircle(probe, 0.5, this.game.physics.groundAt(probe.x, probe.z)); // [YK] yokuşta zeminden
     if (Math.abs(probe.x - fx) + Math.abs(probe.z - fz) > 0.1) return null;
     if (!this.inInterior && !isLand(fx, fz)) return null;
     return { x: fx, z: fz };
@@ -1321,7 +1322,7 @@ export class NPC extends Actor {
       const ax = this.pos.x + (t.pos.x - this.pos.x) / d * step + (-(t.pos.z - this.pos.z) / d) * this.side * 2.5;
       const az = this.pos.z + (t.pos.z - this.pos.z) / d * step + ((t.pos.x - this.pos.x) / d) * this.side * 2.5;
       const c = g.npcs.coverBudget-- > 0 ? this.findCover(t, { ax, az, advance: true, R: 7, noRetreat: true }) : null;
-      probe.set(ax, 0, az); g.physics.resolveCircle(probe, 0.5, 0);
+      probe.set(ax, 0, az); g.physics.resolveCircle(probe, 0.5, g.physics.groundAt(ax, az)); /* [YK] */
       this.advPt = c || { x: probe.x, z: probe.z, low: false };
       this.tac = 'advance'; this.tacT = 9;
       if (Math.random() < 0.3) this.say(this.faction === 'police' ? ['İlerliyorum, örtün beni!', 'Yaklaşıyorum!'] : this.faction === 'military' ? ['İlerle!', 'Ateşle destek ver!'] : BARKS.gang, 0.5);
@@ -1492,7 +1493,7 @@ export class NPCManager {
   add(kind, x, z, look, opts) {
     if (!look && kind === 'civilian') { const d = districtAt(x, z); look = pooledLook('civilian', null, d && d.id); } // [karakter] semte uygun giyim ([B1] havuzlu)
     const n = new NPC(this.game, kind, look, opts);
-    n.pos.set(x, opts && opts.y || 0, z);
+    n.pos.set(x, (opts && opts.y) || (opts && opts.inInterior ? 0 : groundY(x, z)), z); // [YK] yokuşta zeminde doğar
     n.heading = opts && opts.heading !== undefined ? opts.heading : Math.random() * Math.PI * 2;
     if (opts && opts.inInterior) n.inInterior = opts.inInterior;
     this.list.push(n);
@@ -1565,7 +1566,7 @@ export class NPCManager {
       if (near.length) {
         const [bx, bz, a] = near[Math.floor(Math.random() * near.length)];
         for (const o of this.list) if (o.state === 'sit' && Math.abs(o.pos.x - bx) < 1.5 && Math.abs(o.pos.z - bz) < 1.5) return;
-        const n = this.add('civilian', bx + Math.sin(a) * 0.25, bz + Math.cos(a) * 0.25, null, { state: 'sit' });
+        const n = this.add('civilian', bx + Math.sin(a) * 0.25, bz + Math.cos(a) * 0.25, null, { state: 'sit', y: ykLift(bx, bz) }); // [YK] yokuşta bank kotu
         n.faceYaw = a; n.heading = a; n.routineT = 30 + Math.random() * 60; n.sitting = true;
         return;
       }

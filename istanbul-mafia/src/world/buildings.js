@@ -163,6 +163,8 @@ export function buildBuildings(city) {
     m.compose(v3.set(cx, 0, cz), q.identity(), s3.set(w, b.h, d));
     shells.add(m, col, { aStyle: [style, (b.colorIdx % 997) / 997, fcode, flags], aInfo: [bmask, 3.8, 3.2, age] });
     cols.add(b.x0, b.z0, b.x1, b.z1, 0, b.h, b);
+    // [YK] yokuşta bina kapı kotunda durur; yokuş aşağı tarafta zemine inen taş bodrum kaidesi (havada bina yok)
+    if (b.yk && b.yk.base - b.yk.lo > 0.08) { const dep = b.yk.base - b.yk.lo + 0.5; roofs.add(boxG(w + 0.14, dep, d + 0.14, cx, -dep + 0.03, cz, 1, [0.56, 0.53, 0.48]), cx, cz); }
     const wallCol = [col.r, col.g, col.b];
     const trimCol = style === 3 ? [0.93, 0.91, 0.86] : [Math.min(1, col.r * 1.1 + 0.08), Math.min(1, col.g * 1.1 + 0.08), Math.min(1, col.b * 1.1 + 0.07)];
     const fwd = [nx, nz];

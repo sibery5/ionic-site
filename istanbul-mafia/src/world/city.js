@@ -28,6 +28,8 @@ import { paintCityPlan, buildCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş
 import { buildIstiklal } from './istiklal.js'; // [Ş4]
 import { buildAdalar } from './adalar.js'; // [Ş4]
 import { buildSkyline } from './skyline.js'; // [Ş4]
+import { HILL, YK, initGround, inHill, hillH, liftAt } from './ground.js'; // [YK] yokuşlu semt
+import { hillGroundParts, drapeGeometry, buildYokus, slopeQuat } from './yokus.js'; // [YK]
 import { LADDER_GAPS } from './sea_ladders.js'; // [deniz] rıhtım merdiveni hizasında korkuluk boşluğu
 
 export const PALETTE = BPAL;
@@ -42,6 +44,7 @@ let currentCity = null;
 export class City {
   constructor(scene, map, physics, uniforms, quality) {
     currentCity = this;
+    initGround(map); // [YK] bina tabanları, Galata terası, merdivenler
     this.scene = scene;
     this.map = map;
     this.physics = physics;
@@ -81,6 +84,10 @@ export class City {
   }
 
   build(progress = () => {}) {
+    YK.active = true; // [YK] kurulum süresince örnekleyici/çarpışma kancaları yokuşa oturtur
+    try { this.buildAll(progress); } finally { YK.active = false; YK.constLift = null; }
+  }
+  buildAll(progress) {
     progress(0.05, 'Zemin ve yollar çiziliyor');
     this.buildGround();
     progress(0.2, 'Boğaz suyu dolduruluyor');
@@ -92,18 +99,25 @@ export class City {
     this.buildStreetProps();
     progress(0.7, 'Tarihi yapılar');
     for (const b of this.map.landmarkBlocks) {
+      // [YK] yokuştaki simge blok (Galata) düz terasta: tüm parçaları ve çarpışmaları teras kotunda
+      const ty = this.terraceY(b);
+      if (ty !== null) YK.constLift = ty;
       const g = buildLandmark(b.landmark, b, this.physics.city, this.uniforms);
-      if (g) this.group.add(g);
+      YK.constLift = null;
+      if (g) { if (ty !== null) { g.position.y += ty; g.updateMatrixWorld(true); } this.group.add(g); }
     }
     buildBridgesAndIsland(this.group, this.physics.city, this.uniforms);
     progress(0.8, 'Parklar');
     this.buildParks();
   }
 
+  // [YK] yokuştaki simge blok (Galata) terası: blok tamamen bu kotta kurulur (yoksa null)
+  terraceY(b) { return HILL.terrace && HILL.terrace.block === b ? HILL.terrace.y : null; }
   // ---------- yardımcılar (diğer dünya modülleri kullanır) ----------
   // Gece ışık kaynağı: (x,y,z) lamba başı; pool: zemine ışık havuzu çıkartması (y0 zemini)
   addLight(x, y, z, color = 0xffc27a, i = 1, pool = true, y0 = null) {
     const s = { x, y, z, color, i, pool, y0: y0 === null ? (this.onSlab(x, z) ? 0.17 : 0.02) : y0 };
+    if (YK.active) { const L = liftAt(x, z); s.y += L; s.y0 += L; } // [YK]
     this.lightSources.push(s);
     return s;
   }
@@ -119,6 +133,7 @@ export class City {
     L.forEach((s, i) => {
       const r = Math.max(4, Math.min(11, (s.y - s.y0) * 1.25)) * (0.85 + 0.15 * (s.i || 1));
       m.makeScale(r, 1, r); m.setPosition(s.x, s.y0, s.z);
+      if (inHill(s.x, s.z)) m.compose(this._v.set(s.x, s.y0, s.z), slopeQuat(s.x, s.z, this._q), this._s.set(r, 1, r)); // [YK] yamaca yatık
       mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.setHex(s.color));
     });
     mesh.instanceColor.needsUpdate = true;
@@ -251,8 +266,11 @@ export class City {
     // Anadolu yakası: dağ alanı (terrain.js) düz zeminden kesilir, kendi ağıyla çizilir
     initMountain();
     const MX = MOUNTAIN.ready ? MOUNTAIN.x0 : 1000, MZ0 = MOUNTAIN.ready ? MOUNTAIN.z0 : 820, MZ1 = MOUNTAIN.ready ? MOUNTAIN.z1 : 820;
-    const lands = [[-1000, -1000, 200, 70], [-1000, 70, -850, 190], [-1000, 190, 200, 820], [420, -1000, 1000, MZ0], [420, MZ0, MX, MZ1], [420, MZ1, 1000, 820]].filter(([x0, z0, x1, z1]) => x1 - x0 > 0.5 && z1 - z0 > 0.5);
+    // [YK] yokuş alanı düz parçadan kesilir, kendi ızgarasıyla (hillGroundParts) çizilir
+    const HX0 = HILL.x0, HX1 = HILL.x1, HZ0 = HILL.z0, HZ1 = HILL.z1;
+    const lands = [[-1000, -1000, 200, HZ0], [-1000, HZ0, HX0, HZ1], [HX1, HZ0, 200, HZ1], [-1000, HZ1, 200, 70], [-1000, 70, -850, 190], [-1000, 190, 200, 820], [420, -1000, 1000, MZ0], [420, MZ0, MX, MZ1], [420, MZ1, 1000, 820]].filter(([x0, z0, x1, z1]) => x1 - x0 > 0.5 && z1 - z0 > 0.5);
     const parts = lands.map(([x0, z0, x1, z1]) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.max(1, Math.ceil((x1 - x0) / 100)), Math.max(1, Math.ceil((z1 - z0) / 100))); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2); return g; });
+    parts.push(...hillGroundParts(this.quality)); // [YK]
     const ground = new THREE.Mesh(mergeGeometries(parts), terrainMaterial(maskTex, this.quality));
     ground.receiveShadow = true;
     ground.onBeforeRender = (r, s, cam) => { if (cam && cam.isPerspectiveCamera) this.camPos.copy(cam.position); };
@@ -279,16 +297,19 @@ export class City {
       const ring = b.kind === 'landmark';
       const top = rr(ox0, oz0, ox1, oz1, RAD);
       if (ring) top.holes.push(holeOf(b.x0, b.z0, b.x1, b.z1, 0.4));
-      const tg = new THREE.ShapeGeometry(top, 3); tg.rotateX(-Math.PI / 2); tg.translate(0, 0.15, 0);
+      let tg = new THREE.ShapeGeometry(top, 3); tg.rotateX(-Math.PI / 2); tg.translate(0, 0.15, 0);
       tg.deleteAttribute('uv');
+      const hill = ox1 > HILL.x0 && ox0 < HILL.x1 && oz1 > HILL.z0 && oz0 < HILL.z1; // [YK] yamaca serilir
+      if (hill) tg = drapeGeometry(tg, 3);
       slabs.add(tg, b.cx, b.cz);
       const cs = rr(ox0, oz0, ox1, oz1, RAD); cs.holes.push(holeOf(ox0 + 0.3, oz0 + 0.3, ox1 - 0.3, oz1 - 0.3, Math.max(0.2, RAD - 0.3)));
       const cg = new THREE.ExtrudeGeometry(cs, { depth: 0.165, bevelEnabled: false, curveSegments: 3 }); cg.rotateX(-Math.PI / 2);
-      curbs.add(cleanGeo(cg), b.cx, b.cz);
+      if (hill) { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.01) p.setY(i, -0.3); } // [YK] yokuşta bordür alttan derin: serme kirişinde boşluk kalmasın
+      curbs.add(hill ? drapeGeometry(cleanGeo(cg), 3) : cleanGeo(cg), b.cx, b.cz);
       if (ring) {
         const is = rr(b.x0 - 0.3, b.z0 - 0.3, b.x1 + 0.3, b.z1 + 0.3, 0.6); is.holes.push(holeOf(b.x0, b.z0, b.x1, b.z1, 0.4));
         const ig = new THREE.ExtrudeGeometry(is, { depth: 0.165, bevelEnabled: false, curveSegments: 2 }); ig.rotateX(-Math.PI / 2);
-        curbs.add(cleanGeo(ig), b.cx, b.cz);
+        curbs.add(hill ? drapeGeometry(cleanGeo(ig), 3) : cleanGeo(ig), b.cx, b.cz);
         cols.add(ox0, oz0, ox1, b.z0, 0, 0.15, 'curb'); cols.add(ox0, b.z1, ox1, oz1, 0, 0.15, 'curb');
         cols.add(ox0, b.z0, b.x0, b.z1, 0, 0.15, 'curb'); cols.add(b.x1, b.z0, ox1, b.z1, 0, 0.15, 'curb');
       } else cols.add(ox0, oz0, ox1, oz1, 0, 0.15, 'curb');
@@ -440,6 +461,7 @@ export class City {
     buildIstiklal(this); // [Ş4] İstiklal: tramvay, babalar, Tünel, dükkân cepheleri
     buildAdalar(this); // [Ş4] Büyükada, Heybeliada
     buildSkyline(this); // [Ş4] imza kule tepeleri, ikaz ışıkları
+    buildYokus(this); // [YK] Galata istinat duvarı, merdivenli sokaklar, babalar
     this.coast = buildCoast(this);
     buildSeats(this); // tüm banklar → oturma yerleri (city.seats)
     this.buildLightPools();
@@ -450,7 +472,20 @@ export class City {
     const mg = new THREE.PlaneGeometry(1, 1); mg.rotateX(-Math.PI / 2);
     const mm = new THREE.InstancedMesh(mg, markingMaterial(), ml.length);
     const m = this._m, q = this._q, v = this._v, s = this._s, c = new THREE.Color();
-    ml.forEach(([x, y, z, w, d, ry, col], i) => { q.setFromAxisAngle(this._up, ry); m.compose(v.set(x, y, z), q, s.set(w, 1, d)); mm.setMatrixAt(i, m); mm.setColorAt(i, col || c.set(0xf2f2ea)); });
+    // [YK] yokuştaki çizgiler yamaca yatırılır; 2,5 m'den uzunlar parçalanır (eğri yüzeyde gömülmesin)
+    for (let i = ml.length - 1; i >= 0; i--) {
+      const [x, y, z, w, d, ry, col] = ml[i];
+      if (!inHill(x, z, Math.max(w, d))) continue;
+      const along = w >= d ? 'w' : 'd', L = Math.max(w, d), n = Math.max(1, Math.ceil(L / 2.5));
+      const parts = [];
+      for (let k = 0; k < n; k++) {
+        const o = -L / 2 + (k + 0.5) * L / n, px = x + (along === 'w' ? Math.cos(ry) * o : Math.sin(ry) * o), pz = z + (along === 'w' ? -Math.sin(ry) * o : Math.cos(ry) * o);
+        parts.push([px, y + hillH(px, pz) + 0.01, pz, along === 'w' ? L / n : w, along === 'd' ? L / n : d, ry, col, true]);
+      }
+      ml.splice(i, 1, ...parts);
+    }
+    const qs = new THREE.Quaternion();
+    ml.forEach(([x, y, z, w, d, ry, col, tilt], i) => { q.setFromAxisAngle(this._up, ry); if (tilt) q.premultiply(slopeQuat(x, z, qs)); m.compose(v.set(x, y, z), q, s.set(w, 1, d)); mm.setMatrixAt(i, m); mm.setColorAt(i, col || c.set(0xf2f2ea)); });
     if (ml.length) mm.instanceColor.needsUpdate = true;
     mm.receiveShadow = true; mm.renderOrder = 1;
     mm.computeBoundingSphere();

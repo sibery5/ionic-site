@@ -335,7 +335,8 @@ export class Player extends Actor {
         if (!this.grounded && this.vy < -7) { this.landSlow = Math.min(0.35, -this.vy * 0.02); this.camDip = Math.min(0.3, -this.vy * 0.018); g.audio.step(this.pos.x, this.pos.z); }
         if (this.vy < -8) this.fallLand(Math.min(this.fallTop - r.support, this.vy * this.vy / 40 + 1));
         this.pos.y = r.support; this.vy = 0; this.grounded = true;
-      } else this.grounded = this.pos.y - r.support < 0.05;
+      } else if (this.grounded && this.vy <= 0 && this.pos.y - r.support < 0.3) { this.pos.y = r.support; this.vy = 0; } // [YK] yokuş/basamak inişinde zemine yapış
+      else this.grounded = this.pos.y - r.support < 0.05;
       // ayak sesi
     } else if (this.swimming) {
       g.physics.resolveCircle(this.pos, this.radius, this.pos.y);

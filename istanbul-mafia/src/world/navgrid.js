@@ -65,8 +65,9 @@ export class NavGrid {
     const boxes = this.cols.query(wx0 - INFL, wz0 - INFL, wx0 + S + INFL, wz0 + S + INFL, _q);
     for (let n = 0; n < boxes.length; n++) {
       const b = boxes[n];
-      if (b.y0 > HEAD || b.y1 <= STEP || b.removed) continue;
-      const v = b.y1 <= LOW_TOP && b.y0 < 0.4 ? N_LOW : N_BLOCK;
+      const gy = b.gy || 0; // [YK] yokuşta kutu yüksekliği yerel zemine göre
+      if (b.y0 - gy > HEAD || b.y1 - gy <= STEP || b.removed) continue;
+      const v = b.y1 - gy <= LOW_TOP && b.y0 - gy < 0.4 ? N_LOW : N_BLOCK;
       const i0 = Math.max(0, Math.floor((b.x0 - INFL - wx0) / CS)), i1 = Math.min(CN - 1, Math.floor((b.x1 + INFL - wx0) / CS));
       const j0 = Math.max(0, Math.floor((b.z0 - INFL - wz0) / CS)), j1 = Math.min(CN - 1, Math.floor((b.z1 + INFL - wz0) / CS));
       // büyük AABB'lerde iç hücreler doğrudan dolu

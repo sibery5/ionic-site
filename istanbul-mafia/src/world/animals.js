@@ -336,7 +336,7 @@ export class Animals {
     else {
       const nx = a.x + Math.sin(a.heading) * a.sp * dt, nz = a.z + Math.cos(a.heading) * a.sp * dt;
       const pp = { x: nx, z: nz };
-      const res = g.physics.resolveCircle(pp, a.dog ? 0.3 : 0.18, 0, 0.5, 0.2);
+      const res = g.physics.resolveCircle(pp, a.dog ? 0.3 : 0.18, g.physics.groundAt(pp.x, pp.z), 0.5, 0.2); // [YK]
       if (!isLand(pp.x, pp.z) || res.hit) { a.heading += (Math.random() < 0.5 ? 1 : -1) * Math.PI * 0.6; a.sp *= 0.5; }
       else { a.x = pp.x; a.z = pp.z; }
     }
