@@ -22,6 +22,22 @@ export const BRIDGES = [
   { name: '15 Temmuz Şehitler Köprüsü', x0: 190, x1: 435, z0: -461, z1: -439, axis: 'x' },
 ];
 export const ISLAND = { x: 312, z: 290, r: 16 }; // Kız Kulesi
+// [Ş4] Adalar (Marmara, harita içi — ölçek küçültülmüş): elips ada + kuzey kıyısında taş rıhtım (vapur iskelesi önünde).
+// Araç yolu yok (yalnız yaya yolu); köşkler map.buildings'e eklenir (adalar.js görüntü, ağaç, yol, fener).
+export const ADALAR = [
+  { id: 'buyukada', name: 'Büyükada', x: -560, z: 935, rx: 72, rz: 50, kosk: 6 },
+  { id: 'heybeli', name: 'Heybeliada', x: -265, z: 932, rx: 50, rz: 38, kosk: 4 },
+];
+for (const a of ADALAR) { const zq = a.z - a.rz; a.quay = { x0: a.x - 22, x1: a.x + 22, z0: zq - 1.5, z1: zq + 8 }; }
+export function onAda(x, z) {
+  if (z < 870 || z > 990) return null;
+  for (const a of ADALAR) {
+    const dx = (x - a.x) / a.rx, dz = (z - a.z) / a.rz;
+    if (dx * dx + dz * dz < 1) return a;
+    const q = a.quay; if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) return a;
+  }
+  return null;
+}
 
 // ---- Özel bölgeler (oyun sistemleri için dışa aktarılır) ----
 // Askeri üs: Beşiktaş'ın kuzeybatı ucu (harita köşesi). Sınırlar yol çizgilerine hizalı, içi yolsuz.
@@ -135,6 +151,7 @@ export function isLand(x, z) {
   if (z > 817 && z < 881 && x > 555 && x < 803 && onHarborPier(x, z)) return true;
   const dx = x - ISLAND.x, dz = z - ISLAND.z;
   if (dx * dx + dz * dz < ISLAND.r * ISLAND.r) return true;
+  if (z > 870 && onAda(x, z)) return true; // [Ş4] Adalar
   return !isWater(x, z);
 }
 // [şehir] Ş5: semt yoğunluğu — yaya ve trafik üst sınırı çarpanı (oyuncunun bulunduğu yere göre). Tarihî yarımada, Beyoğlu,
@@ -254,6 +271,8 @@ export class CityMap {
     this.assignSpecials();
     this.clearApproach(); // [Ş4] havalimanı yaklaşma koridoru
     this.shapeIstiklal(); // [Ş4] İstiklal cepheleri
+    this.addAdalar(); // [Ş4] ada köşkleri (listenin sonuna: diğer kimlikler değişmez)
+    this.shapeTowers(); // [Ş4] Levent/Maslak imza kuleleri, Ataşehir kuleleri
   }
 
   // [Ş4] İstiklal Caddesi: Taksim bloğunun doğu sokağı (x ≈ −223), Taksim'den Tünel'e (z −287 … −32). Kenarlar araç
@@ -271,6 +290,47 @@ export class CityMap {
     for (const rd of this.roads) if (near(rd.x0, xs) && near(rd.x1, xs) && Math.min(rd.z0, rd.z1) >= I.z0 - 1 && Math.max(rd.z0, rd.z1) <= I.z1 + 1) rd.ped = true;
     I.cross = this.side[0].zs.filter((z) => z > I.z0 + 1 && z < I.z1 - 1);
     I.ok = drop.size > 0;
+  }
+  // [Ş4] Silüet: Levent/Maslak'ın en yüksek üç kulesi imza kule olur (kurgusal ad, tepe ve iğne), Anadolu yakasında
+  // Ataşehir finans kuleleri (Üsküdar doğusu, x ≈ 743 blokları): geniş parseller cam kule, dar olanlar orta katlı.
+  // Rastgele sayı kullanmaz (yerleşimin geri kalanı aynı kalır).
+  shapeTowers() {
+    const hash = (n) => (n * 2654435761) >>> 0;
+    const lev = this.buildings.filter((b) => b.tower && b.type === 'apartment').sort((a, b) => b.floors - a.floors || a.id - b.id);
+    const SIG = [['GÖKKUŞAĞI KULE', 62, 'spire'], ['LALE PLAZA', 52, 'crown'], ['MASLAK 1453', 47, 'spire']];
+    this.skyline = [];
+    SIG.forEach(([name, fl, top], i) => { const b = lev[i]; if (!b) return; b.floors = fl; b.h = fl * 3.2 + 0.6; b.crown = { name, top }; this.skyline.push(b); });
+    const ata = this.blocks.filter((k) => k.kind === 'city' && k.cx > 700 && k.cx < 790 && k.cz > 40 && k.cz < 240).map((k) => k.id);
+    let n = 0;
+    for (const b of this.buildings) {
+      if (!ata.includes(b.block) || b.type !== 'apartment' || b.forSale) continue;
+      const k = hash(b.id), w = b.x1 - b.x0;
+      if (w >= 14) { b.tower = true; b.style = 'glass'; b.roof = 'flat'; b.sign = -1; b.floors = 20 + (k % 19); if (n === 0) { b.floors = 44; b.crown = { name: 'ANADOLU FİNANS KULESİ', top: 'crown' }; this.skyline.push(b); } n++; }
+      else { b.floors = 8 + (k % 5); b.roof = 'flat'; b.style = k % 2 ? 'plaster' : 'official'; }
+      b.h = b.floors * 3.2 + 0.6; b.district = b.district || null;
+    }
+    this.ataTowers = n;
+  }
+
+  // [Ş4] Ada köşkleri: kıyıya bakan iki-üç katlı ahşap köşkler (osmanlı üslubu, piramit çatı), ada içinde halka yolun iç ve dışında.
+  addAdalar() {
+    const fatih = DISTRICTS.find((d) => d.id === 'fatih');
+    this.adaBuildings = [];
+    for (const a of ADALAR) {
+      a.kosks = [];
+      for (let i = 0; i < a.kosk; i++) {
+        const ang = Math.PI * 0.62 + (i / a.kosk) * Math.PI * 2, k = ((i + 1) * 2654435761 + a.x * 7) >>> 0;
+        const rr = 0.5 + (i % 2) * 0.12, cx = a.x + Math.cos(ang) * a.rx * rr, cz = a.z + Math.sin(ang) * a.rz * rr;
+        const w = 11 + (k % 5), d = 9 + ((k >> 3) % 4), floors = 2 + ((k >> 6) % 2);
+        const nz = cz > a.z ? 1 : -1; // kapı kıyıya (dışa) bakar: deniz manzarası
+        const b = {
+          id: this.buildings.length, x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: floors * 3.2 + 0.6, floors,
+          tower: false, roof: 'pyramid', colorIdx: (k >> 9) % 1000, door: { x: cx, z: (nz > 0 ? cz + d / 2 : cz - d / 2) + nz * 0.05, nx: 0, nz },
+          type: 'apartment', district: fatih, block: -1000 - this.buildings.length, sign: -1, style: 'ottoman', island: a.id, name: a.name + ' Köşkü',
+        };
+        this.buildings.push(b); a.kosks.push(b); this.adaBuildings.push(b);
+      }
+    }
   }
   // [Ş4] İstiklal cepheleri: caddeye bakan yapılar 4–6 katlı tarihî cephe (taş/sıva), düz çatı
   shapeIstiklal() {

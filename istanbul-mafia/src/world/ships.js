@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lightize, makeLightsMat } from '../entities/vehicles.js';
 import { Wakes } from '../entities/boats.js';
-import { isLand as isLandRaw, inBridge, WATER_Y, ISLAND } from './map.js';
+import { isLand as isLandRaw, inBridge, WATER_Y, ISLAND, ADALAR } from './map.js'; // [Ş4] ADALAR
 // gemiler için kara: köprü tabliyesi kara sayılmaz (altından geçilir; ayaklar kıyıda)
 const isLand = (x, z) => isLandRaw(x, z) && !inBridge(x, z);
 import { clamp, angleDiff, RNG } from '../core/util.js';
@@ -39,9 +39,10 @@ const navMat = makeLightsMat();
 export const PIERS = {
   eminonu: { name: 'Eminönü', x: -95, z: 183.5, h: Math.PI / 2, side: 'z+', slots: [0] },
   karakoy: { name: 'Karaköy', x: -70, z: 76.5, h: -Math.PI / 2, side: 'z-', slots: [130] },
-  kadikoy: { name: 'Kadıköy', x: 413.5, z: 548, h: 0, side: 'x+', slots: [0] },
+  kadikoy: { name: 'Kadıköy', x: 413.5, z: 548, h: 0, side: 'x+', slots: [0, 75] }, // [Ş4] 2. yer: Adalar vapuru
   uskudar: { name: 'Üsküdar', x: 413.5, z: -40, h: Math.PI, side: 'x+', slots: [0, -230] },
   besiktas: { name: 'Beşiktaş', x: 206.5, z: -385, h: Math.PI, side: 'x-', slots: [0] },
+  buyukada: { name: 'Büyükada', x: ADALAR[0].x - 6, z: ADALAR[0].quay.z0 - 6.5, h: Math.PI / 2, side: 'z+', slots: [0] }, // [Ş4] Adalar
 };
 const FERRY_B = 11, FERRY_L = 52;
 // yanaşma yeri: iskele yüzünden (B/2 + 0.6) m açıkta vapur merkezi
@@ -57,6 +58,7 @@ const FERRY_LINES = [
   [['eminonu', 0], [60, 160], [150, 156], [260, 300], ['kadikoy', 0]],
   [['karakoy', 0], [185, 100], [300, 40], ['uskudar', 0]],
   [['besiktas', 0], [240, -320], ['uskudar', 1]],
+  [['kadikoy', 1], [395, 760], [330, 845], [150, 858], [-120, 860], [-265, 868], [-420, 866], ['buyukada', 0]], // [Ş4] Adalar hattı (Heybeliada önünden)
 ];
 // Büyük gemi devresi: Marmara (batıya giden şerit) → Boğaz kuzey şeridi → (Karadeniz, görüş dışı) → güney şeridi
 // → Marmara batıya. hold: GTH bekleme bölgesi, jump: başa sarma (görüş dışında)

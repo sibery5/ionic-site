@@ -4,7 +4,7 @@
 // küçük ayrıntılar kameraya yakın örnekleyicilerle (NearInstancer) çizilir.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WATER_Y, BRIDGES, ISLAND, SIDEWALK, MARINA, MILITARY_BASE, AIRPORT, HARBOR, districtAt } from './map.js';
+import { WATER_Y, BRIDGES, ISLAND, ADALAR, SIDEWALK, MARINA, MILITARY_BASE, AIRPORT, HARBOR, districtAt } from './map.js';
 import { RNG } from '../core/util.js';
 import { MOUNTAIN, initMountain } from './terrain.js';
 import { paintCoast, buildCoast } from './coast.js';
@@ -26,6 +26,8 @@ import { buildHarbor, buildForest, paintLocations, LOCATION_PROP_DEFS, LOCATION_
 import { buildHighways } from './highways.js'; // [şehir] Ş1
 import { paintCityPlan, buildCityPlan } from './cityplan.js'; // [şehir] Ş2/Ş4
 import { buildIstiklal } from './istiklal.js'; // [Ş4]
+import { buildAdalar } from './adalar.js'; // [Ş4]
+import { buildSkyline } from './skyline.js'; // [Ş4]
 import { LADDER_GAPS } from './sea_ladders.js'; // [deniz] rıhtım merdiveni hizasında korkuluk boşluğu
 
 export const PALETTE = BPAL;
@@ -321,6 +323,7 @@ export class City {
     g.fillStyle = '#7a6a50'; for (const p of MARINA.piers) g.fillRect(P(p.x0), P(p.z0), Math.max(1, (p.x1 - p.x0) * ck), Math.max(1, (p.z1 - p.z0) * ck));
     for (const b of BRIDGES) { g.fillStyle = '#38393b'; g.fillRect(P(b.x0), P(b.z0), (b.x1 - b.x0) * ck, (b.z1 - b.z0) * ck); }
     g.fillStyle = '#a49884'; g.beginPath(); g.arc(P(ISLAND.x), P(ISLAND.z), ISLAND.r * ck, 0, Math.PI * 2); g.fill();
+    for (const a of ADALAR) { g.fillStyle = '#5f7a4a'; g.beginPath(); g.ellipse(P(a.x), P(a.z), a.rx * ck, a.rz * ck, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#8a857a'; g.fillRect(P(a.quay.x0), P(a.quay.z0), (a.quay.x1 - a.quay.x0) * ck, (a.quay.z1 - a.quay.z0) * ck); } // [Ş4]
     this.groundCanvas = c;
     const mc = makeCanvas(1024, 1024);
     const mg = mc.getContext('2d');
@@ -361,7 +364,7 @@ export class City {
     for (const n of this.near) n.update(cx, cz);
     if (this.grass) this.grass.userData.update(this.camPos);
     if (this.airport) this.airport.update(dt, t); // [şehir] Ş3: iniş/kalkış yapan uçaklar, yürüyen merdiven
-    if (this.istiklal && dt > 0) this.istiklal.update(dt, typeof window !== 'undefined' ? window.game : null); // [Ş4] tramvay, kalabalık
+    if (dt > 0 && (this.istiklal || this.adalar)) { const g = typeof window !== 'undefined' ? window.game : null; if (this.istiklal) this.istiklal.update(dt, g); if (this.adalar) this.adalar.update(dt, g); } // [Ş4] tramvay, kalabalık, ada halkı
   }
   // İsteğe bağlı: ana döngü kamerayı doğrudan bildirebilir (yoksa zemin çiziminden yakalanır)
   updateCamera(cam) { this._extCam = cam; this.update(0, SHARED.uTime.value); }
@@ -435,6 +438,8 @@ export class City {
     buildHighways(this); // [şehir] Ş1: E-5 viyadüğü, tüneller, yaya üst geçitleri
     buildCityPlan(this); // [şehir] Ş4: otogar, stadyum, sanayi sitesi, panolar
     buildIstiklal(this); // [Ş4] İstiklal: tramvay, babalar, Tünel, dükkân cepheleri
+    buildAdalar(this); // [Ş4] Büyükada, Heybeliada
+    buildSkyline(this); // [Ş4] imza kule tepeleri, ikaz ışıkları
     this.coast = buildCoast(this);
     buildSeats(this); // tüm banklar → oturma yerleri (city.seats)
     this.buildLightPools();

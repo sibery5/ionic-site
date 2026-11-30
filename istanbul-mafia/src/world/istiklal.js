@@ -92,13 +92,21 @@ function place(T) {
   const b = T.box; b.cz = T.z; b.z0 = T.z - TRAM.len / 2; b.z1 = T.z + TRAM.len / 2; b.x0 = I.x - TRAM.wid / 2; b.x1 = I.x + TRAM.wid / 2;
 }
 // Tramvayın önünde (gidiş yönünde 2–14 m, ray ekseninden 1,9 m içinde) biri ya da bir araç var mı?
-function blocked(T, g) {
+// Yayalar rayı boşaltır: tramvayın önündeki yaya yana adım atar (yakın yan kaldırıma doğru); tramvay yalnız çok yakındaki
+// (≤ 4 m) yaya, oyuncu ya da araç için durur.
+function blocked(T, g, dt) {
   const fz = T.z + T.dir * TRAM.len / 2;
-  const test = (p) => { const a = (p.z - fz) * T.dir; return a > -0.5 && a < 12 && Math.abs(p.x - I.x) < 1.9 && p.y < 3; };
-  const pl = g.player; if (pl && test(pl.pos)) return true;
-  const vl = g.vehicles && g.vehicles.list; if (vl) for (let i = 0; i < vl.length; i++) if (!vl[i].destroyed && test(vl[i].pos)) return true;
-  const nl = g.npcs && g.npcs.list; if (nl) for (let i = 0; i < nl.length; i++) { const n = nl[i]; if (!n.dead && !n.vehicle && test(n.pos)) return true; }
-  return false;
+  const test = (p) => { const a = (p.z - fz) * T.dir; return a > -0.5 && a < 12 && Math.abs(p.x - I.x) < 1.7 && p.y < 3; };
+  const pl = g.player; if (pl && !pl.vehicle && test(pl.pos)) { T.blocker = 'player'; return true; }
+  const vl = g.vehicles && g.vehicles.list; if (vl) for (let i = 0; i < vl.length; i++) if (!vl[i].destroyed && test(vl[i].pos)) { T.blocker = 'veh:' + vl[i].type; return true; }
+  const nl = g.npcs && g.npcs.list;
+  if (nl) for (let i = 0; i < nl.length; i++) {
+    const n = nl[i]; if (n.dead || n.vehicle || !test(n.pos)) continue;
+    const a = (n.pos.z - fz) * T.dir;
+    if (n.kind === 'civilian' && n.state !== 'flee' && !n.mission) { n.pos.x += (n.pos.x >= I.x ? 1 : -1) * 2.2 * dt; if (a > 4) continue; } // yana çekil
+    T.blocker = 'npc:' + n.kind + ':' + n.state; return true;
+  }
+  T.blocker = null; return false;
 }
 const CROWD_MAX = 16;
 function update(S, dt, g) {
@@ -106,7 +114,7 @@ function update(S, dt, g) {
   if (T.dwell > 0) { T.dwell -= dt; T.v = 0; }
   else {
     const goal = T.dir > 0 ? T.zB : T.zA, left = (goal - T.z) * T.dir;
-    const blk = g && blocked(T, g);
+    const blk = g && blocked(T, g, dt);
     T.wait = blk ? T.wait + dt : 0;
     const vMax = blk ? 0 : Math.min(TRAM.speed, Math.sqrt(Math.max(0, 2 * TRAM.accel * left)));
     T.v = vMax < T.v ? Math.max(vMax, T.v - 2.5 * dt) : Math.min(vMax, T.v + TRAM.accel * dt);
@@ -121,7 +129,7 @@ function update(S, dt, g) {
   S.spawnT -= dt;
   if (!near || S.spawnT > 0 || S.crowd.length >= CROWD_MAX || g.player.inInterior) return;
   S.spawnT = 0.6;
-  const lane = () => I.x + (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * (I.w / 2 - 1.6));
+  const sd = Math.random() < 0.5 ? -1 : 1, lane = () => I.x + sd * (2.5 + Math.random() * (I.w / 2 - 2.3)); // kişi kendi yanında yürür
   let z = I.z0 + 8 + Math.random() * (I.z1 - I.z0 - 16);
   if (Math.abs(z - p.z) < 25 && Math.abs(lane() - p.x) < 25) z = z < p.z ? Math.max(I.z0 + 8, z - 30) : Math.min(I.z1 - 16, z + 30); // gözün önünde belirmesin
   const x = lane();

@@ -119,7 +119,7 @@ module.exports = async (p, out) => {
     __keys([]);
     return { minClr: +minClr.toFixed(1), minAt, d0, tr, td, tStop: +tStop.toFixed(1), stopZ: Math.round(v.pos.z), stopX: Math.round(v.pos.x), maxSink: +maxSink.toFixed(1), destroyed: v.destroyed, grounded: v.grounded, hp: Math.round(v.hp) };
   });
-  check('[Ş4] Jet: güneyden iniş (şehir üstünden, engelsiz), pistte durma', !j5b.destroyed && j5b.td && j5b.td.z < -415 && j5b.tStop > 0 && j5b.stopZ > -965 && j5b.stopZ < -415 && Math.abs(j5b.stopX - 946) < 16 && j5b.minClr > 4, j5b);
+  check('[Ş4] Jet: güneyden iniş (şehir üstünden, engele ≥ 2 m, hasarsız), pistte durma', !j5b.destroyed && j5b.td && j5b.td.z < -415 && j5b.tStop > 0 && j5b.stopZ > -965 && j5b.stopZ < -415 && Math.abs(j5b.stopX - 946) < 16 && j5b.minClr > 2 && j5b.hp === j5b.d0.hp, j5b);
   // ---------- 6) jet füzesi: burun konisinde 1 sn -> kilit, sağ tık -> güdümlü füze ----------
   const j6 = await p.evaluate(() => {
     const g = game, v = window.__j; v.grounded = false;

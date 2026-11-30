@@ -1,9 +1,9 @@
 // [Ş4] Havalimanı yaklaşma koridoru (engel sınırlama yüzeyi). Pist 1/2'ye güneyden (+z → −z) inen uçağın süzülüş hattının
 // altındaki yapılar kısaltılır. Önceden koridorda 20 m'lik apartmanlar ve üstündeki çatı eşyası süzülüş hattına giriyordu
 // (UÇ: z ≈ −100'de 27 m'lik engel uçağı durduruyordu).
-// Süzülüş: teker koyma TD_Z, eğim GLIDE (≈ 3°). Yüzey: süzülüş hattının CLEAR m altı; koridor eşikte ±HW0, her metrede
+// Süzülüş: teker koyma tdZ (eşikten 85 m içeride: ICAO kaydırılmış eşik gibi), eğim glide (≈ 3°). Yüzey: süzülüş hattının CLEAR m altı; koridor eşikte ±HW0, her metrede
 // DIV kadar genişler (ICAO yaklaşma yüzeyinin oyun ölçeği).
-export const APPROACH = { xc: 935, hw0: 36, div: 0.1, zT: -415, tdZ: -470, glide: 0.052, clear: 4, zEnd: 1000 };
+export const APPROACH = { xc: 935, hw0: 36, div: 0.1, zT: -415, tdZ: -500, glide: 0.052, clear: 4, zEnd: 1000 };
 // (x, z) noktasında yapıların çıkabileceği en büyük yükseklik; koridor dışında Infinity
 export function approachCeiling(x, z) {
   const A = APPROACH;

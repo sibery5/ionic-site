@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bridgeHeightAt } from './bridge_profile.js';
 import { inE5, e5DeckY, HW_DECK } from './highway_profile.js'; // [şehir] Ş1
+import { approachCeiling, APPROACH } from './approach.js'; // [Ş4]
 
 // Faz döngüsü (sn): KG yeşil, KG sarı, tümü kırmızı, DB yeşil, DB sarı, tümü kırmızı
 const G = 14, Y = 3, AR = 2;
@@ -88,7 +89,8 @@ export class TrafficLights {
       Q.setFromAxisAngle(UP, rot);
       const py = (px < 900 && bridgeHeightAt(px, pz)) || 0; // köprü rampasındaysa tabliye üstüne (dağ arazisi değil)
       // [şehir] E-5 viyadüğünün altında direk kısalır (kiriş altı 4,8 m): kol ve başlıklar aynı oranda iner
-      const kH = inE5(px, pz, 1.5) && (e5DeckY(px) || 0) > 2 ? Math.min(1, (HW_DECK - 1.2 - 0.35) / 5.6) : 1;
+      let kH = inE5(px, pz, 1.5) && (e5DeckY(px) || 0) > 2 ? Math.min(1, (HW_DECK - 1.2 - 0.35) / 5.6) : 1;
+      { const ap = approachCeiling(px, pz); if (ap < 6) kH = Math.min(kH, Math.max(0.55, (ap + APPROACH.clear - 1.6) / 5.6)); } // [Ş4] yaklaşma koridorunda kısa direk
       M.compose(P.set(px, py, pz), Q, S.set(1, kH, 1)); this.poles.setMatrixAt(a.idx, M);
       cols.addCircle(px, pz, 0.2, py, py + 5.5 * kH, 'trafik');
       // kol yola doğru uzanır
