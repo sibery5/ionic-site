@@ -23,7 +23,10 @@ module.exports = async (p) => {
   });
   console.log('S4', JSON.stringify(r));
   const ok = [
-    ['bina sayısı aynı (2417)', r.buildings === 2417],
+    // [SON2] 2417 Ş3 haritasının sayısıydı (7473e52). Sonra: T simge arsaları birleşimi (bloklar simgeye, 2411→2370), villa parseli (-1),
+    // Ş4 Adalar (+10 köşk), stadyum arsası artık şansa bırakılmıyor (map.js reserveStadium: 13 binalık blok parka, -13) → 2366.
+    // Ölçüt aynı: Ş planı (cityplan) bina eklemez/silmez.
+    ['bina sayısı aynı (2366)', r.buildings === 2366],
     ['otogar + stadyum arsası', r.zones.includes('otogar') && r.zones.includes('stadium')],
     ['otogarda ≥ 8 otobüs, ≥ 3 tır', r.buses >= 8 && r.trucks >= 3],
     ['stadyum tribünleri (4 × 8 sıra)', r.stands >= 32],
