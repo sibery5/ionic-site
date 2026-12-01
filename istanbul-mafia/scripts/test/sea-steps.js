@@ -73,8 +73,9 @@ module.exports = async (p, out) => {
         return { near: near === v, inside: pl.vehicle === v };
       };
       const drive = (v, sec) => {
-        // biniş marinada sınandı; dönüş karşılaştırması açık denizde (Marmara kıyı bandı)
-        v.pos.set(-300, v.pos.y, 940); v.heading = Math.PI / 2; v.vx = v.vz = 0; v.yawRate = 0; v.sync();
+        // biniş marinada sınandı; dönüş karşılaştırması açık denizde (Marmara kıyı bandı). [SON3] x −300 Ş4 ile Heybeliada içinde kaldı
+        // (ada x −315…−215, z 894…970: tekne.blocked her karede geri itiyordu, hız 0); nokta adanın doğusunda açık suya alındı.
+        v.pos.set(-120, v.pos.y, 940); v.heading = Math.PI / 2; v.vx = v.vz = 0; v.yawRate = 0; v.sync();
         const h0 = v.heading, x0 = v.pos.x, z0 = v.pos.z;
         let maxYaw = 0, maxSp = 0, yawSum = 0;
         hold('KeyW', true); sim(sec * 0.5, () => { maxSp = Math.max(maxSp, Math.hypot(v.vx, v.vz)); });
@@ -203,16 +204,16 @@ module.exports = async (p, out) => {
       const g = game, pl = g.player, res = { top: {} };
       if (pl.vehicle) g.vehicles.ejectDriver(pl.vehicle);
       for (const t of ['surat', 'yat', 'megayat', 'balikci']) {
-        const v = g.boats.add(t, -300, 940, Math.PI / 2);
+        const v = g.boats.add(t, -120, 940, Math.PI / 2);
         g.enterVehicle(v, true); sim(0.1);
         let mx = 0; hold('KeyW', true);
-        sim(25, () => { v.pos.x = -300; v.pos.z = 940; v.heading = Math.PI / 2; v.yawRate = 0; mx = Math.max(mx, Math.hypot(v.vx, v.vz)); });
+        sim(25, () => { v.pos.x = -120; v.pos.z = 940; v.heading = Math.PI / 2; v.yawRate = 0; mx = Math.max(mx, Math.hypot(v.vx, v.vz)); });
         hold('KeyW', false);
         res.top[t] = +mx.toFixed(1);
         g.vehicles.ejectDriver(v); g.boats.remove(v); pl.onBoat = null;
       }
       // güverte: motor yattan kalk, tekne 10 sn sürüklenip dönerken güvertede yürü
-      const v = g.boats.add('yat', -300, 940, Math.PI / 2);
+      const v = g.boats.add('yat', -120, 940, Math.PI / 2);
       g.enterVehicle(v, true); sim(0.2); v.vx = 0; v.vz = 0;
       g.vehicles.ejectDriver(v); sim(0.2);
       res.exit = { onBoat: !!pl.onBoat, swim: !!pl.swimming, dy: +(pl.pos.y - v.pos.y).toFixed(2) };
@@ -226,7 +227,7 @@ module.exports = async (p, out) => {
         if (!pl.onBoat) off++; if (pl.swimming) swim++;
         if (pl.onBoat) maxLx = Math.max(maxLx, Math.abs(pl.onBoat.lx));
       });
-      res.drift = { off, swim, maxLx: +maxLx.toFixed(2), halfW: +(v.def.wid / 2).toFixed(2), moved: +Math.hypot(v.pos.x + 300, v.pos.z - 940).toFixed(1) };
+      res.drift = { off, swim, maxLx: +maxLx.toFixed(2), halfW: +(v.def.wid / 2).toFixed(2), moved: +Math.hypot(v.pos.x + 120, v.pos.z - 940).toFixed(1) };
       // küpeşteden atla: bordaya doğru koşarken Space
       v.vx = v.vz = 0; v.yawRate = 0;
       sim(0.5, () => { pl.camYaw = side(); });
