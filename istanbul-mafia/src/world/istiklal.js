@@ -38,17 +38,27 @@ export function buildIstiklal(city) {
   }
   // babalar: iki uçta ve her kavşağın iki yanında; tramvay şeridindeki iki baba gömülür (tramvay yaklaşınca iner, geçince kalkar)
   const pop = [];
-  const bollardRow = (z) => {
+  const post = (x, z) => {
+    gb.cyl(0.11, 0.13, 0.95, 8, { x, z, color: DARK, metal: 0.4, rough: 0.5 });
+    gb.cyl(0.13, 0.13, 0.08, 8, { x, z, y: 0.72, color: BRASS, metal: 0.8, rough: 0.3 });
+    cols.addCircle(x, z, 0.14, 0, 0.95, 'bollard');
+  };
+  // zin: caddenin içi hangi yönde (+1: z büyür). [SON3] Sıra yalnız taşıt yolunu kapatıyordu; kavşak köşesindeki kaldırım karesi
+  // (taşıt yolu kenarı ile bina köşesi arası, 3,2 × 2,6 m) açıktı: trafikte yana itilen araç kaldırımdan babaların yanından
+  // caddeye giriyordu (s4 testi carZ −279). Sıra kaldırımı da keser, bina hattında köşeye dek döner (yaya aralığı ~1,2 m).
+  const bollardRow = (z, zin) => {
     for (let x = X - hw + 0.4; x <= X + hw - 0.3; x += 1.45) {
       if (Math.abs(x - X) < 1.2) { pop.push({ x, z, b: cols.addCircle(x, z, 0.14, 0, 0.95, 'bollard') }); continue; }
-      gb.cyl(0.11, 0.13, 0.95, 8, { x, z, color: DARK, metal: 0.4, rough: 0.5 });
-      gb.cyl(0.13, 0.13, 0.08, 8, { x, z, y: 0.72, color: BRASS, metal: 0.8, rough: 0.3 });
-      cols.addCircle(x, z, 0.14, 0, 0.95, 'bollard');
+      post(x, z);
+    }
+    for (const s of [-1, 1]) {
+      for (let o = hw + 0.75; o < hw + SIDEWALK - 0.2; o += 1.45) post(X + s * o, z);
+      for (let k = 1; k <= 2; k++) post(X + s * (hw + SIDEWALK - 0.35), z + zin * k * (SIDEWALK - 0.6) / 2);
     }
   };
-  bollardRow(Z0 + crossHW + 0.6);
-  for (const zc of I.cross) { bollardRow(zc - crossHW - 0.6); bollardRow(zc + crossHW + 0.6); }
-  bollardRow(Z1 - crossHW - 0.6);
+  bollardRow(Z0 + crossHW + 0.6, 1);
+  for (const zc of I.cross) { bollardRow(zc - crossHW - 0.6, -1); bollardRow(zc + crossHW + 0.6, 1); }
+  bollardRow(Z1 - crossHW - 0.6, -1);
   // ---- Tünel istasyonu girişi (güney ucu, cadde üstünde; iki yanı yayaya açık) ----
   {
     const tz = Z1 - crossHW - 6.5, w = 5.6, d = 6, h = 4.6;

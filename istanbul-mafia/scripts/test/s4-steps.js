@@ -60,6 +60,8 @@ module.exports = async (p) => {
     const v = g.vehicles.add('sedan', X - 3, I.tram.zA - 30, 0); v.ai = null;
     pl.pos.set(X - 3, 0, I.tram.zA - 34); g.enterVehicle(v, true); hold('KeyW', true); sim(6); hold('KeyW', false);
     R.carZ = +v.pos.z.toFixed(1); R.bollardZ = +(I.tram.zA - I.tram.zA).toFixed(0); g.vehicles.ejectDriver(v); g.vehicles.remove(v);
+    // [SON3] kavşak köşesindeki kaldırımdan (taşıt yolu dışı, iki yan) da girilemez — trafikte yana itilen araç buradan geçiyordu
+    R.sideZ = [-7, 7].map((o) => { const w = g.vehicles.add('sedan', X + o, -286, 0); w.ai = null; pl.pos.set(X + o, 0, -290); g.enterVehicle(w, true); hold('KeyW', true); sim(6); hold('KeyW', false); const z = +w.pos.z.toFixed(1); g.vehicles.ejectDriver(w); g.vehicles.remove(w); return z; });
     // kalabalık
     pl.pos.set(X + 2, 0, -150); sim(25); R.crowd = I.crowd.length;
     R.onStreet = g.npcs.list.filter((n) => !n.dead && Math.abs(n.pos.x - X) < 5.5 && n.pos.z > -285 && n.pos.z < -40).length;
@@ -71,6 +73,7 @@ module.exports = async (p) => {
   check('İstiklal: önündeki yayada durur bekler, yol açılınca sürer', s.tramWait > 2 && s.tramStill < 0.3 && s.gap > 0.5 && s.tramResume > 2, s);
   check('İstiklal: tramvayın içinden yürünmez', s.walkX > 1.0, { walkX: s.walkX });
   check('İstiklal: araç babaları geçemez', s.carZ < -287 + 6, { carZ: s.carZ });
+  check('İstiklal: kaldırımdan da babaların yanından geçilemez', s.sideZ.every((z) => z < -287 + 6), { sideZ: s.sideZ });
   check('İstiklal: kalabalık (≥ 10 yaya caddede)', s.onStreet >= 10, { crowd: s.crowd, onStreet: s.onStreet });
   // ---- 4) Adalar: kara, köşk, araçsız, vapur hattı ----
   const d = await p.evaluate(() => {
