@@ -31,8 +31,10 @@ module.exports = async (p) => {
         const gy = m.root.position.y;
         for (let i = 0; i < 2; i++) { const y = m.legs[i].an.matrixWorld.elements[13] - gy; if (prev[i] !== null && y < 0.115 && prev[i] >= 0.115) hits.push(T); prev[i] = y; }
       }
-      const spd = pl.speed; keys.forEach((k) => hold(k, false)); sim(0.6);
-      const cs = calls.filter((c) => c >= t0 && c <= T - 0.6);
+      const t1 = T, spd = pl.speed; keys.forEach((k) => hold(k, false)); sim(0.6);
+      // [SON3] pencere iki uçta kabul payı (40 ms) kadar geniş: son karedeki temasın sesi bir kare (33 ms) sonra çalınca pencere dışında
+      // kalıyor, bir önceki sese eşleşip −367/−433 ms "fark" çıkıyordu (adım evresine bağlı, koşudan koşuya değişen rastlantı)
+      const cs = calls.filter((c) => c >= t0 - 0.04 && c <= t1 + 0.04);
       const errs = hits.map((h) => { let b = 9; for (const c of cs) if (Math.abs(c - h) < Math.abs(b)) b = c - h; return Math.round(b * 1000); });
       out[name] = { temas: hits.length, ses: cs.length, ms: errs, maxAbs: Math.max(...errs.map(Math.abs)), crouch: pl.crouch, hiz: +spd.toFixed(2) };
       pl.pos.x -= 0; // aynı yönde devam
