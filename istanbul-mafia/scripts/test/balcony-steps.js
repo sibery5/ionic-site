@@ -65,9 +65,11 @@ module.exports = async (p, out) => {
       }
     }
     // çarpışma kutuları: asfalta giren her bina/eklenti kutusu (sokak eşyası ve yol öğeleri hariç)
-    const SKIP = /^(curb|lamp|tree|bench|bin|hydrant|bollard|sign|pole|light|kiosk|phone|bus|stop|fence|barrier|rail|median|guard|hw|deck|bridge|tram|ped|cone|planter|bike|parking|road)/i;
+    // [SON3] ykBollard: YK merdivenli sokak ağzındaki babalar (yaya merdiven sokağının üstünde, bilerek) — sokak eşyası 'bollard' ile aynı sınıf
+    const SKIP = /^(curb|lamp|tree|bench|bin|hydrant|(yk)?bollard|sign|pole|light|kiosk|phone|bus|stop|fence|barrier|rail|median|guard|hw|deck|bridge|tram|ped|cone|planter|bike|parking|road)/i;
     const tags = {};
     for (const b of g.physics.city.boxes) {
+      if (b.moving) continue; // [SON3] hareketli kutu (taksi yapan/inen uçak) cephe eklentisi değil; konumu ölçüm anına bağlı
       const tag = typeof b.tag === 'string' ? b.tag : b.tag && b.tag.type ? 'bina' : 'diger';
       if (SKIP.test(tag)) continue;
       const t = test(b.x0 ?? b.min?.x, b.x1 ?? b.max?.x, b.z0 ?? b.min?.z, b.z1 ?? b.max?.z, b.y0 ?? b.min?.y ?? 0);
@@ -75,7 +77,8 @@ module.exports = async (p, out) => {
     }
     res.kutuYol = tags;
     // köprü/iskele/havuz gibi cephe eklentisi olmayan yapılar ayrı raporlanır (başka ekiplerin alanı), kesişmeye sayılmaz
-    res.kutuDis = {}; for (const k of Object.keys(tags)) if (/^(galataLower|pool|abutment|pier|tunnelRoof)$/.test(k)) { res.kutuDis[k] = tags[k]; delete tags[k]; }
+    // (tunel: Ş4 Tünel istasyonu girişi, İstiklal yaya caddesinin üstünde, bilerek)
+    res.kutuDis = {}; for (const k of Object.keys(tags)) if (/^(galataLower|pool|abutment|pier|tunnelRoof|tunel)$/.test(k)) { res.kutuDis[k] = tags[k]; delete tags[k]; }
     // cumba: kabuk (görünen) ile çarpışma kutusu aynı mı — kutu ön yüzü bina cephesinden 0,9 m dışarıda olmalı
     const cum = g.physics.city.boxes.filter((b) => b.tag === 'cumba');
     res.cumba = cum.length;
