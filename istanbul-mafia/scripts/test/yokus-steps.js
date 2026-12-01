@@ -113,7 +113,8 @@ module.exports = async (p, out) => {
     const t0 = performance.now();
     for (let s = 0; s < 60; s++) {
       sim(1);
-      for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.inVehicle && inH(n.pos.x, n.pos.z) && !n.vault && !n.ragdoll && Math.hypot(n.pos.x - lm2.cx, n.pos.z - lm2.cz) > 12) { peds++; const e = Math.abs(n.pos.y - groundY(n.pos.x, n.pos.z)); if (e > 0.3) { pedBad++; if (badList.length < 8) badList.push([n.type || n.role, n.state, n.sitting ? 'sit' : '', +n.pos.x.toFixed(1), +n.pos.y.toFixed(2), +n.pos.z.toFixed(1), +groundY(n.pos.x, n.pos.z).toFixed(2), n.inInterior ? 'in' : '']); } pedErr = Math.max(pedErr, e); }
+      // [SON3] araçta yolcu (ambulans sağlıkçısı, ekip): koltuk kotunda oturur (sitting, passengerOf) — zemin ölçümü dışında
+      for (const n of g.npcs.list) if (!n.dead && !n.vehicle && !n.inVehicle && !n.passengerOf && !n.cargoOf && inH(n.pos.x, n.pos.z) && !n.vault && !n.ragdoll && Math.hypot(n.pos.x - lm2.cx, n.pos.z - lm2.cz) > 12) { peds++; const e = Math.abs(n.pos.y - groundY(n.pos.x, n.pos.z)); if (e > 0.3) { pedBad++; if (badList.length < 8) badList.push([n.type || n.role, n.state, n.sitting ? 'sit' : '', +n.pos.x.toFixed(1), +n.pos.y.toFixed(2), +n.pos.z.toFixed(1), +groundY(n.pos.x, n.pos.z).toFixed(2), n.inInterior ? 'in' : '']); } pedErr = Math.max(pedErr, e); }
       for (const c of g.vehicles.list) if (c.ai && c.kind === 'car' && inH(c.pos.x, c.pos.z) && !c.destroyed) {
         cars++; carErr = Math.max(carErr, Math.abs(c.pos.y - groundY(c.pos.x, c.pos.z)));
         const k = seen.get(c) || { x: c.pos.x, z: c.pos.z, still: 0 };
